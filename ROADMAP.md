@@ -74,9 +74,29 @@ Outcome: read segmented VASP calculations without modifying them.
 Outcome: create inspectable inputs for supported calculation types without
 submitting a job.
 
-- [ ] Support static, relaxation, and AIMD input schemas.
+Routing decided 2026-08-20: `atomix generate` is the canonical deterministic
+structured-generation command, no `generate-vasp` is added, the versioned
+request schema is the single source of truth, and the renderer is the only
+component that writes input files. Contract:
+[`docs/vasp_input_contract_0.3.md`](docs/vasp_input_contract_0.3.md).
+
+- [ ] Support static and relaxation input schemas.
+- [ ] Support the AIMD input schema. **Blocked** pending the ensemble,
+      thermostat, VASP-version-range, and `MDALGO`/`SMASS` mapping decisions.
+      Until they are approved, `calculation.type: aimd` returns
+      `unsupported_choice`. AIMD execution and restart stay in `0.4.0`.
 - [ ] `atomix generate --dry-run` validates and previews all intended files.
-- [ ] Write POSCAR, INCAR, KPOINTS, and an optional scheduler script only after validation.
+- [ ] Accept `--request <file>` as an alternative to explicit CLI parameters;
+      both forms normalize to the identical request.
+- [ ] Write POSCAR, INCAR, KPOINTS, and the `atomix-input.json` manifest only
+      after validation. Scheduler-script rendering is deferred to `0.4.0`.
+- [ ] Retire `setup()` as an independent writing path; keep the calculation
+      class hierarchy and move toward request-producing methods (`to_request()`).
+- [ ] `Workflow.run_sequential` and `run_step` raise `NotImplementedError`
+      before any filesystem access, pointing at `atomix generate` and `0.4.0`.
+      The direct ASE/MLIP path (`run_direct` and its callers) is unaffected.
+- [ ] Keep the LLM path unexposed; natural language returns at `0.8.0` only as a
+      producer of validated requests.
 - [ ] Document conservative defaults, POTCAR boundaries, and unsupported requests.
 - [ ] Cover each supported calculation type with deterministic tests and one end-to-end example.
 
@@ -130,7 +150,7 @@ for validation or fine-tuning.
 Outcome: natural language controls trusted workflow primitives through typed,
 validated requests.
 
-- [ ] Map prompts to versioned parameter schemas before any file write.
+- [ ] Map prompts to the `0.3` versioned request schema before any file write; the natural-language layer produces a request for inspection and never writes input files itself.
 - [ ] Add deterministic fixture tests and clear provider-failure behavior.
 - [ ] Require an inspectable plan or dry run for consequential operations.
 

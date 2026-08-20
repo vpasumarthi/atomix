@@ -17,20 +17,32 @@ Reduce friction in computational materials research by enabling high-level ideat
 - Wants to integrate MLIPs (MACE, NequIP) for accelerated screening
 - Values reproducibility and proper scientific workflow
 
-## Core Features (Priority Order)
+## Core Features
 
-### Phase 1: Natural Language → Simulation Setup
+> **Delivery order lives in `ROADMAP.md`, not here.** The phase numbering below
+> describes capability areas. It is *not* the build order: the January 2026
+> prototype built natural language first, and the release ladder reversed that.
+> Natural language is now `0.8.0`, after the primitives it sits on top of.
+
+### Phase 1: Deterministic Simulation Setup
 ```
-User: "Relax Cu(111) 3x3 slab with 4 layers, bottom 2 fixed, PBE+D3, 400eV cutoff"
+Request (explicit CLI parameters, or --request REQUEST.yaml)
       ↓
-atomix generates: POSCAR, INCAR, KPOINTS, POTCAR paths, job script
+validate against the versioned request schema
+      ↓
+atomix generate: POSCAR, INCAR, KPOINTS, atomix-input.json manifest
 ```
+
+Structured generation is the canonical path and `atomix generate` is its
+command. The renderer is the only component that writes input files. Natural
+language returns at `0.8.0` as a producer of the same validated request, never
+as a writer. Contract: `docs/vasp_input_contract_0.3.md`.
 
 **Components needed:**
-1. System prompt encoding VASP conventions and best practices
-2. Local documentation (markdown) describing common patterns
+1. Versioned request schema as the single source of truth for parameters
+2. Deterministic renderer with dry-run preview and hash-verified writes
 3. Structure context parser (read existing POSCAR/CIF/traj)
-4. Template library for common calculation types
+4. Conservative documented defaults per calculation type
 
 ### Phase 2: Calculation Management
 - OOP architecture for calculation types (Static, Relax, AIMD, NEB, etc.)
@@ -87,6 +99,11 @@ BaseSite (for catalysis)
 ```
 
 ### 3. Natural Language Layer
+
+Sits *on top of* the deterministic primitives, never beside them. It maps a
+prompt to the versioned request schema for inspection; the renderer still does
+every write. Scheduled for `0.8.0`, and unexposed until then.
+
 - NOT fine-tuned models (too expensive, hard to maintain)
 - System prompt + local docs (RAG without vector store)
 - Structure-aware context injection
@@ -267,7 +284,8 @@ pytest tests/
 
 # Try CLI
 atomix --help
-atomix generate "Static calculation of bulk Cu" --dry-run
+atomix inspect-vasp path/to/calculation      # the only supported command
+# atomix generate ...                        # 0.3.0, structured; not yet implemented
 ```
 
 ## References & Inspiration
