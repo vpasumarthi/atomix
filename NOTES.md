@@ -18,11 +18,31 @@ MIT-licensed `0.1.1` artifact.
 
 ## Computation Backend
 
-Consider atomate2 + jobflow-remote instead of building custom job management. Handles HPC submission, error recovery, provenance tracking out of the box. Key features for atomix:
-- MDMaker / MultiMDMaker for AIMD (auto-splits long runs into walltime-safe chunks)
-- AdsorptionMaker for surface adsorption calculations
-- Custodian for auto-fixing VASP errors
-- MongoDB provenance database (queryable results)
+**Evaluated and decided 2026-08-20:** depend on Custodian behind a `workflow`
+extra, do not depend on atomate2, defer jobflow-remote past `0.4.0`. Full
+reasoning and the `0.4`-to-`0.5` state-format requirements are in
+[`docs/workflow_backend_evaluation_0.4.md`](docs/workflow_backend_evaluation_0.4.md).
+
+- Custodian auto-fixes VASP errors: 18 handler classes, roughly 40 named error
+  signatures, and a `WalltimeHandler` that writes a STOPCAR so VASP stops
+  cleanly at the end of an ionic step. No required dependencies of its own.
+- **Correction to an earlier note here:** atomate2's `MDMaker`/`MultiMDMaker` do
+  *not* auto-split runs into walltime-safe chunks. `MultiMDMaker` chains a
+  fixed, pre-declared `n_runs` of MD jobs; the chunk count is arithmetic the
+  user does up front, and nothing measures remaining walltime at runtime
+  (verified against `atomate2/vasp/flows/md.py` @ `main`, 2026-08-20). The
+  adaptive version, comparing elapsed against remaining walltime and
+  resubmitting via `sbatch --dependency=afterany`, exists only in the
+  `~/Gits/postdoc_scripts/` submit scripts and would have to be ported.
+- jobflow-remote requires MongoDB plus a persistent RUNNER daemon across three
+  roles, which would reverse the completed P0 click-only-core work. Revisit at
+  `0.6.0`+ as an optional `JobSubmitter` backend if multi-site orchestration is
+  ever needed.
+- PostgreSQL and MongoDB stay out of Atomix at every release: the architecture
+  is local-first with the filesystem as system of record. Server-backed store
+  work belongs in a separate prototype.
+- AdsorptionMaker remains worth reading as a recipe reference, without taking
+  the dependency.
 - Docs: https://materialsproject.github.io/atomate2/
 
 ## Reference: echemdb architecture (reviewed 2026-08-03)

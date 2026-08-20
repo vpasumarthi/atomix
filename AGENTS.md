@@ -235,12 +235,21 @@ E_ads = E(slab+adsorbate) - E(slab) - E(adsorbate_gas)
 - Custom VASP I/O parsing (use pymatgen)
 - Custom structure file writers (use ASE/pymatgen)
 - Complex GUI (CLI + NL interface is enough)
-- Database system (use existing: ASE db, pymatgen)
-- Workflow scheduler (use existing: FireWorks, AiiDA if needed)
+- Custom storage engine. `0.5.0` *does* build a local catalog over calculation
+  directories, using an embedded query layer (DuckDB/parquet or SQLite, decided
+  in `NOTES.md`). The filesystem stays the system of record and the catalog is a
+  rebuildable index. What is out of scope is writing a storage engine, and any
+  server-backed store: no PostgreSQL, no MongoDB, at any release.
+- Custom scheduler. `0.4.0` keeps a thin layer over the existing `JobSubmitter`
+  ABC and depends on Custodian for VASP error recovery. jobflow-remote is
+  deferred past `0.4.0` because its MongoDB and daemon requirements would
+  reverse the click-only-core work; if it is ever wanted, it enters as an
+  optional `JobSubmitter` backend behind an extra. See
+  `docs/workflow_backend_evaluation_0.4.md`.
 
 ## Status
 
-Early scaffolding. Expect API churn through v0.2.0. See `NOTES.md` for current state and active cleanup items.
+Early scaffolding. `0.2.0` is released; read-only segmented VASP inspection is the only supported capability. Expect API churn through the `0.x` series. This file carries durable design intent, so check `ROADMAP.md` and `NOTES.md` first for current state, decisions, and cleanup items.
 
 ## Environment Notes
 

@@ -84,10 +84,17 @@ submitting a job.
 
 Outcome: submit, monitor, continue, and diagnose a VASP calculation.
 
-- [ ] Choose the job-management boundary after evaluating atomate2/jobflow-remote.
+- [x] Choose the job-management boundary after evaluating atomate2/jobflow-remote.
+      Decided 2026-08-20: Custodian behind a `workflow` extra, no atomate2
+      dependency, jobflow-remote deferred. See
+      [`docs/workflow_backend_evaluation_0.4.md`](docs/workflow_backend_evaluation_0.4.md).
 - [ ] Generate Slurm submissions with a no-submit dry run.
 - [ ] Classify not-started, running, incomplete, completed, and failed calculations.
-- [ ] Handle segmented continuation without losing provenance.
+- [ ] Handle segmented continuation without losing provenance via a durable
+      per-campaign state file that `0.5.0` can index. The filesystem stays the
+      system of record; the state file must be rebuildable from calculation
+      directories and must carry `schema_version` from the first release.
+- [ ] Wire Custodian error handling and graceful walltime stop into the VASP run path.
 - [ ] Return structured energy, force, and failure summaries.
 
 ### 0.5.0 - Catalog and query results
@@ -217,23 +224,28 @@ Candidate tasks:
 | P1 | Minimal end-to-end VASP setup example | M | light | CLI audit | First useful demo. |
 | P1 | Tests for static/relax/AIMD input generation | M | light | VASP defaults decision | Core trust-building. |
 | P1 | Direct mode vs file mode docs/tests | S | light | none | Clarifies workflow model. |
-| P1 | atomate2/jobflow-remote backend evaluation | M | none/agent | none | Decide before growing custom scheduler code. |
+| P1 | atomate2/jobflow-remote backend evaluation | M | none/agent | none | Done 2026-08-20; Custodian in, atomate2 out, jobflow-remote deferred. |
 | P1 | NL output schema and validation layer | M | light | VASP setup schemas | Keeps AI layer safe. |
 | P2 | Surface adsorption example | M | light | analysis schema | Useful catalysis demo. |
 | P2 | Real MLIP screening example | M | gpu/network | optional deps stable | Later, after package cleanup. |
 
 ## Ready-To-Delegate Tasks
 
-### atomate2/jobflow-remote Evaluation
+### atomate2/jobflow-remote Evaluation - DONE 2026-08-20
 
 Labels: `priority:P1`, `size:M`, `type:research`, `area:workflow`, `compute:agent`
 
 Goal: decide whether Atomix `0.4.0` should wrap atomate2/jobflow-remote instead of building custom job-management layers.
 
 Acceptance:
-- [ ] Compare current atomix job/workflow code to atomate2/jobflow-remote capabilities.
-- [ ] Identify overlap, gaps, and migration risk.
-- [ ] Recommend whether `0.4.0` should depend on, wrap, or defer atomate2/jobflow.
+- [x] Compare current atomix job/workflow code to atomate2/jobflow-remote capabilities.
+- [x] Identify overlap, gaps, and migration risk.
+- [x] Recommend whether `0.4.0` should depend on, wrap, or defer atomate2/jobflow.
+
+Outcome: depend on Custodian behind a `workflow` extra, do not depend on
+atomate2, defer jobflow-remote past `0.4.0`. Full reasoning, measured evidence,
+and the `0.4`-to-`0.5` state-format requirements are in
+[`docs/workflow_backend_evaluation_0.4.md`](docs/workflow_backend_evaluation_0.4.md).
 
 ## Later
 
