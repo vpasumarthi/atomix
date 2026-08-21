@@ -20,6 +20,7 @@ well-formed, not yet approved for rendering.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -43,7 +44,16 @@ class RequestError(ValueError):
     Raised for unknown fields, missing required fields, wrong types, invalid
     enum values, and unsafe structure paths. Scientific validation failures are
     reported by the validator instead, as diagnostics rather than exceptions.
+
+    Carries `code` and `field` so a caller can render a parse failure in the
+    same canonical diagnostic shape the validator emits, rather than presenting
+    two different error formats to the user.
     """
+
+    def __init__(self, message: str, *, code: str = "malformed_request", field: str = "") -> None:
+        super().__init__(message)
+        self.code = code
+        self.field = field
 
 
 class _Missing:
@@ -58,7 +68,11 @@ _MISSING = _Missing()
 
 def _require_mapping(value: Any, where: str) -> dict[str, Any]:
     if not isinstance(value, dict):
-        raise RequestError(f"{where}: expected a mapping, got {type(value).__name__}")
+        raise RequestError(
+            f"{where}: expected a mapping, got {type(value).__name__}",
+            code="wrong_type",
+            field=where,
+        )
     return value
 
 
@@ -67,7 +81,11 @@ def _take(data: dict[str, Any], key: str, where: str, *, default: Any = _MISSING
     if key in data:
         return data.pop(key)
     if default is _MISSING:
-        raise RequestError(f"{where}: missing required field '{key}'")
+        raise RequestError(
+            f"{where}: missing required field '{key}'",
+            code="missing_field",
+            field=f"{where}.{key}",
+        )
     return default
 
 
@@ -75,20 +93,42 @@ def _reject_extras(data: dict[str, Any], where: str) -> None:
     """Extra fields are errors. Silent ignore is forbidden by the contract."""
     if data:
         unknown = ", ".join(sorted(data))
-        raise RequestError(f"{where}: unknown field(s): {unknown}")
+        raise RequestError(
+            f"{where}: unknown field(s): {unknown}",
+            code="unknown_field",
+            field=f"{where}.{sorted(data)[0]}",
+        )
 
 
 def _as_enum(value: Any, allowed: tuple[str, ...], where: str) -> str:
     if not isinstance(value, str):
-        raise RequestError(f"{where}: expected a string, got {type(value).__name__}")
+        raise RequestError(
+            f"{where}: expected a string, got {type(value).__name__}",
+            code="wrong_type",
+            field=where,
+        )
     if value not in allowed:
-        raise RequestError(f"{where}: {value!r} is not one of {', '.join(allowed)}")
+        raise RequestError(
+            f"{where}: {value!r} is not one of {', '.join(allowed)}",
+            code="unknown_enum",
+            field=where,
+        )
     return value
 
 
 def _as_float(value: Any, where: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise RequestError(f"{where}: expected a number, got {type(value).__name__}")
+        raise RequestError(
+            f"{where}: expected a number, got {type(value).__name__}",
+            code="wrong_type",
+            field=where,
+        )
+    if not math.isfinite(float(value)):
+        raise RequestError(
+            f"{where}: expected a finite number, got {value}",
+            code="non_finite_number",
+            field=where,
+        )
     return float(value)
 
 
