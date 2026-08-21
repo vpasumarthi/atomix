@@ -12,7 +12,9 @@ from atomix import __version__
 def cli() -> None:
     """atomix: Atomistic Modeling Interface for eXploration.
 
-    Natural language driven toolkit for DFT and atomistic modeling.
+    Toolkit for DFT and atomistic modeling. A natural-language interface is
+    planned for 0.8.0, on top of the validated request schema rather than in
+    place of it.
     """
     pass
 
@@ -23,8 +25,10 @@ def info() -> None:
     click.echo(f"atomix version {__version__}")
     click.echo("\nStatus: Alpha - Under active development")
     click.echo("\nSupported now:")
-    click.echo("  - Read-only inspection of segmented VASP calculations")
+    click.echo("  - generate: validated, deterministic VASP input generation")
+    click.echo("  - inspect-vasp: read-only inspection of segmented VASP calculations")
     click.echo("\nOther commands remain experimental.")
+    click.echo("\ngenerate never locates, reads, or writes a POTCAR; supply your own.")
 
 
 @cli.command("inspect-vasp")

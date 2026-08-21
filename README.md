@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/vpasumarthi/atomix/actions/workflows/ci.yml/badge.svg)](https://github.com/vpasumarthi/atomix/actions/workflows/ci.yml)
 
-Atomistic Modeling Interface for eXploration — a natural language driven toolkit for ab initio / DFT / atomistic modeling workflows.
+Atomistic Modeling Interface for eXploration — a toolkit for ab initio / DFT / atomistic modeling workflows. A natural-language interface is planned for `0.8.0`, on top of the validated request schema rather than in place of it.
 
 ## Installation
 
@@ -16,11 +16,45 @@ pip install -e ".[science]"
 
 ## Status
 
-Early development. The supported surface is deliberately narrow: read-only
-inspection of VASP calculations stored as `seg01`, `seg02`, ... directories.
-Other commands and modules remain experimental scaffolding.
+Early development. The supported surface is deliberately narrow: generating
+validated VASP inputs, and read-only inspection of VASP calculations stored as
+`seg01`, `seg02`, ... directories. Other commands and modules remain
+experimental scaffolding.
 
-### Command line
+### Generating VASP inputs
+
+`atomix generate` turns a structured request into `POSCAR`, `INCAR`, `KPOINTS`,
+and an `atomix-input.json` manifest, validating before it writes anything.
+
+```bash
+atomix generate --request pt-static.yaml --output calc --dry-run
+atomix generate --request pt-static.yaml --output calc
+```
+
+`--dry-run` validates, renders every file in memory, and prints them with their
+SHA-256 hashes without touching the filesystem. Writing runs the identical
+pipeline, so the preview is exactly what lands on disk. An existing destination
+is refused, including an empty directory, and there is no force option.
+
+Every scientific choice is required. Atomix does not pick `ENCUT`, dispersion,
+spin state, occupation, k-point mesh, or POTCAR label for you, because no single
+value is safe across systems; only mechanical settings such as `PREC` and `ALGO`
+carry defaults. Each field also has a CLI flag, and both forms render identical
+bytes.
+
+**Atomix never locates, reads, or writes a POTCAR.** It records the family and
+species-to-label mapping you declared as provenance in the manifest. Supply the
+POTCAR yourself, in the species order the manifest records, and confirm `ENCUT`
+against its `ENMAX`.
+
+Nothing about a valid request implies convergence. Cutoff, k-points, smearing,
+and cell size remain yours to verify, and every run says so.
+
+Worked example: [`examples/vasp_input_generation/`](examples/vasp_input_generation/).
+Field reference, defaults, and what 0.3 rejects:
+[`docs/generate_vasp_inputs.md`](docs/generate_vasp_inputs.md).
+
+### Inspecting VASP calculations
 
 ```bash
 atomix inspect-vasp path/to/calculation

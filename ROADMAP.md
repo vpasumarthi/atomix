@@ -104,8 +104,11 @@ component that writes input files. Contract:
       `run_sequential` keeps working, now without stray VASP inputs.
 - [x] Keep the LLM path unexposed; natural language returns at `0.8.0` only as a
       producer of validated requests.
-- [ ] Document conservative defaults, POTCAR boundaries, and unsupported requests.
-- [ ] Cover each supported calculation type with deterministic tests and one end-to-end example.
+- [x] Document conservative defaults, POTCAR boundaries, and unsupported requests.
+      See [`docs/generate_vasp_inputs.md`](docs/generate_vasp_inputs.md).
+- [x] Cover each supported calculation type with deterministic tests and one
+      end-to-end example, [`examples/vasp_input_generation/`](examples/vasp_input_generation/).
+      AIMD coverage asserts only that it returns `unsupported_choice`.
 
 ### 0.4.0 - Manage calculation execution
 

@@ -1,0 +1,38 @@
+# Fixed-cell ionic relaxation for bulk Pt.
+#
+# Every scientific field here is required: Atomix will not choose ENCUT,
+# dispersion, spin, occupation, k-points, or POTCAR labels for you. The values
+# below are a starting point for a reproducible run, not converged settings.
+schema_version: atomix.vasp-input/0.3
+
+calculation:
+  type: relax
+  system: bulk-Pt
+
+structure:
+  path: POSCAR.source        # relative to this file, and must stay inside its directory
+
+method:
+  functional: PBE            # the only 0.3 value
+  encut_ev: 520              # verify against your POTCAR ENMAX; Atomix cannot
+  dispersion: none           # none | d3-zero | d3-bj
+  spin: unpolarized          # unpolarized | collinear
+
+electronic:
+  ediff_ev: 1.0e-6
+  occupation: gaussian       # gaussian | fermi | methfessel-paxton | tetrahedron
+  sigma_ev: 0.05             # required for the three smearing schemes; null for tetrahedron
+
+kpoints:
+  mesh: [15, 15, 15]         # explicit meshes only in 0.3
+  centering: gamma           # gamma | monkhorst-pack
+
+potcar:
+  family: PBE_54             # PBE_52 | PBE_54; recorded as provenance only
+  labels: {Pt: Pt}           # one label per species; Atomix never reads a POTCAR
+
+type_parameters:
+  max_steps: 100                 # default
+  force_tolerance_ev_per_a: 0.02 # default; renders EDIFFG=-0.02
+  optimizer: conjugate-gradient  # only 0.3 value; renders IBRION=2
+  cell: fixed                    # only 0.3 value; renders ISIF=2

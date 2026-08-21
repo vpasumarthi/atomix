@@ -591,6 +591,75 @@ class TestFlagsDeferToTheSchema:
         assert "[error] malformed_option (potcar.labels.Pt)" in result.output
 
 
+class TestSupportSurface:
+    """`atomix info` is the advertised support surface, so it must stay true."""
+
+    def test_info_lists_generate_as_supported(self, runner: CliRunner) -> None:
+        result = runner.invoke(cli, ["info"])
+
+        assert result.exit_code == 0
+        assert "generate" in result.output
+        assert "inspect-vasp" in result.output
+
+    def test_info_states_the_potcar_boundary(self, runner: CliRunner) -> None:
+        result = runner.invoke(cli, ["info"])
+
+        assert "POTCAR" in result.output
+
+
+class TestShippedExample:
+    """The end-to-end example must keep working as its README documents it."""
+
+    def test_example_request_renders_the_documented_hashes(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        """Guards the hashes published in the example README.
+
+        POSCAR, INCAR, and KPOINTS are pure content, so they do not move
+        between versions. The manifest hash is deliberately not asserted: it
+        records Atomix, Python, and ASE versions as provenance.
+        """
+        example = Path(__file__).resolve().parents[1] / "examples" / "vasp_input_generation"
+        result = runner.invoke(
+            cli,
+            [
+                "generate",
+                "--request",
+                str(example / "pt-static.yaml"),
+                "--output",
+                str(tmp_path / "calc"),
+                "--dry-run",
+            ],
+        )
+
+        assert result.exit_code == 0, result.output
+        hashes = previewed_hashes(result.output)
+        assert hashes["POSCAR"] == (
+            "0290e004eda241f29f3eaeb6afa167e7bbf5928bcd5e3b1c4962b5ba13e12b4c"
+        )
+        assert hashes["INCAR"] == (
+            "4e3982f91b1c4fd203b4f359c1f053d1081666203399524e6a47237de60fb9e4"
+        )
+        assert hashes["KPOINTS"] == (
+            "508e44986168666469f977d114f7e8e31cc23eb0f69d558ad66d41e465b498e6"
+        )
+
+    def test_example_relax_request_renders_the_documented_incar_tail(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        example = Path(__file__).resolve().parents[1] / "examples" / "vasp_input_generation"
+        output = tmp_path / "calc"
+
+        result = runner.invoke(
+            cli,
+            ["generate", "--request", str(example / "pt-relax.yaml"), "--output", str(output)],
+        )
+
+        assert result.exit_code == 0, result.output
+        incar = (output / "INCAR").read_text()
+        assert incar.endswith("IBRION = 2\nNSW = 100\nEDIFFG = -0.02\nISIF = 2\n")
+
+
 class TestNoModelInvolved:
     def test_generate_never_imports_the_llm_generator(
         self, runner: CliRunner, workspace: Path, monkeypatch: pytest.MonkeyPatch

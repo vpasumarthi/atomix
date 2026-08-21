@@ -43,3 +43,6 @@ POTCAR
 WAVECAR
 CHGCAR
 vasprun.xml
+
+# Output from running the shipped generation example in place
+examples/vasp_input_generation/calc*/
