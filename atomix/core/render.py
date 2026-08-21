@@ -77,16 +77,23 @@ def format_float(value: float) -> str:
     """Format a float locale-independently and reproducibly.
 
     Uses repr-style shortest round-trip formatting, then normalizes the two
-    cases that would otherwise vary: an integral value always keeps one decimal
-    place, and exponent notation is lowercased without a padded exponent.
+    cases that would otherwise vary:
+
+    - an integral value always keeps one decimal place (``520`` renders
+      ``520.0``);
+    - scientific notation uses conventional INCAR style, an uppercase ``E``
+      with an explicit sign and an exponent zero-padded to at least two digits
+      (``1e-06`` renders ``1E-06``).
+
+    The result always round-trips through ``float()``.
     """
     if value == int(value) and abs(value) < 1e16:
         return f"{int(value)}.0"
     text = repr(float(value))
     if "e" in text:
         mantissa, _, exponent = text.partition("e")
-        sign = "-" if exponent.startswith("-") else "+"
-        return f"{mantissa}e{sign}{exponent.lstrip('+-').lstrip('0') or '0'}"
+        exp = int(exponent)
+        return f"{mantissa}E{'-' if exp < 0 else '+'}{abs(exp):02d}"
     return text
 
 

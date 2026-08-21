@@ -70,10 +70,17 @@ class TestFloatFormatter:
     def test_small_magnitudes_stay_round_trippable(self) -> None:
         assert float(format_float(1.0e-6)) == 1.0e-6
 
-    def test_exponent_padding_is_stripped(self) -> None:
-        """repr gives 1e-06; the formatter normalizes the zero padding away."""
-        assert format_float(1.0e-6) == "1e-6"
-        assert format_float(1.0e-100) == "1e-100"
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [(1.0e-6, "1E-06"), (1.0e-100, "1E-100"), (1.0e20, "1E+20"), (1.5e-3, "0.0015")],
+    )
+    def test_scientific_notation_uses_incar_style(self, value: float, expected: str) -> None:
+        """Uppercase E, explicit sign, exponent padded to at least two digits."""
+        assert format_float(value) == expected
+
+    @pytest.mark.parametrize("value", [1.0e-6, 1.0e-100, 1.0e20, 520.0, 0.05, -0.02, 1.5e-3])
+    def test_every_formatted_value_round_trips(self, value: float) -> None:
+        assert float(format_float(value)) == value
 
     def test_negative_zero_does_not_leak_a_sign(self) -> None:
         assert format_float(-0.0) == "0.0"
@@ -118,7 +125,7 @@ class TestIncar:
             "GGA = PE\n"
             "ENCUT = 520.0\n"
             "PREC = Accurate\n"
-            "EDIFF = 1e-6\n"
+            "EDIFF = 1E-06\n"
             "ALGO = Normal\n"
             "LREAL = .FALSE.\n"
             "ISPIN = 1\n"

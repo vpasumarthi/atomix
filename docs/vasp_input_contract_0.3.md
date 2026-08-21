@@ -293,7 +293,7 @@ The same normalized request, same input-structure bytes, and same Atomix/depende
 - UTF-8; Unix newlines; exactly one final newline for text files.
 - Stable INCAR tag order: `SYSTEM`, `GGA`, optional `IVDW`, `ENCUT`, `PREC`, `EDIFF`, `ALGO`, `LREAL`, `ISPIN`, optional `MAGMOM`, `ISMEAR`, optional `SIGMA`, `LWAVE`, `LCHARG`, then `IBRION`, `NSW`, and, for relaxation, `EDIFFG`, `ISIF`.
 - Stable species order: first appearance in the input structure; POTCAR labels follow this order.
-- Floats use one documented locale-independent formatter; no timestamps, absolute paths, usernames, hostnames, or random IDs in rendered scientific files.
+- Floats use one documented locale-independent formatter: an integral value keeps one decimal place (`520.0`), and scientific notation uses conventional INCAR style, an uppercase `E` with an explicit sign and an exponent zero-padded to at least two digits (`1E-06`). Every formatted value must round-trip through `float()`. No timestamps, absolute paths, usernames, hostnames, or random IDs in rendered scientific files.
 - `atomix-input.json` uses sorted keys and two-space indentation. It contains schema version, Atomix version, Python version, ASE/pymatgen/PyYAML versions, normalized request, source-structure SHA-256, ordered species/POTCAR declarations, warnings, `potcar_written=false`, and SHA-256 values for `POSCAR`, `INCAR`, and `KPOINTS` only. The manifest never contains a hash of itself. After rendering the complete manifest, dry-run and write mode must compute and report its SHA-256 externally for preview/write verification.
 - The manifest records relative source and output paths. Runtime timestamps may be emitted to the terminal, but not to deterministic fixtures.
 
