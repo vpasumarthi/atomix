@@ -591,6 +591,48 @@ class TestFlagsDeferToTheSchema:
         assert "[error] malformed_option (potcar.labels.Pt)" in result.output
 
 
+class TestSingleWriter:
+    """0.3 writes calculation inputs only through the renderer."""
+
+    def test_restart_refuses_without_touching_the_directory(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        """It used to overwrite POSCAR from CONTCAR and rewrite INCAR in place."""
+        calc = tmp_path / "calc"
+        calc.mkdir()
+        (calc / "CONTCAR").write_text("contcar contents\n", encoding="utf-8")
+        (calc / "INCAR").write_text("ENCUT = 400\n", encoding="utf-8")
+        (calc / "WAVECAR").write_text("wavecar\n", encoding="utf-8")
+        before = {p.name: p.read_bytes() for p in calc.iterdir()}
+
+        result = runner.invoke(cli, ["restart", str(calc)])
+
+        assert result.exit_code == 1
+        assert "0.4.0" in result.output
+        assert {p.name: p.read_bytes() for p in calc.iterdir()} == before
+        assert not (calc / "POSCAR").exists()
+
+    def test_restart_refuses_before_any_filesystem_access(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        """A missing directory gets the deferral message, not a path error."""
+        result = runner.invoke(cli, ["restart", str(tmp_path / "absent")])
+
+        assert result.exit_code == 1
+        assert "deferred to 0.4.0" in result.output
+
+    def test_setup_restart_raises_and_writes_nothing(self, tmp_path: Path) -> None:
+        """The method itself is retired, not only its CLI caller."""
+        from atomix.calculators.vasp import VASPCalculator
+
+        (tmp_path / "CONTCAR").write_text("contcar contents\n", encoding="utf-8")
+
+        with pytest.raises(NotImplementedError, match="0.4.0"):
+            VASPCalculator(tmp_path).setup_restart()
+
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["CONTCAR"]
+
+
 class TestSupportSurface:
     """`atomix info` is the advertised support surface, so it must stay true."""
 

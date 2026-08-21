@@ -181,7 +181,9 @@ than a silent fallback to a static calculation.
 - **Everything after generation:** scheduler scripts, execution, submission,
   monitoring, restart, and automatic error repair. Job management arrives in
   0.4.0, where script rendering can be designed together with resource
-  validation and submission boundaries.
+  validation and submission boundaries. `atomix restart` refuses in 0.3 rather
+  than editing a calculation directory in place; generate a fresh directory
+  instead.
 
 ## The manifest
 
@@ -197,7 +199,9 @@ hostnames, which is why repeated runs match byte for byte.
 ## Python during 0.3
 
 Input generation is CLI-only. `setup()` on the calculation classes no longer
-writes and raises instead, so the renderer is the single writer. Workflow
+writes and raises instead, as does `VASPCalculator.setup_restart()`, so the
+renderer is the single writer of `POSCAR`, `INCAR`, `KPOINTS`, and
+`atomix-input.json`. Workflow
 execution for file-mode steps is deferred to 0.4.0 and raises before touching
 the filesystem; direct ASE/MLIP execution is unaffected. A `to_request()` method
 on the calculation classes arrives in 0.4.0 with the constructor that can feed

@@ -69,6 +69,20 @@ Supported:
 
 In 0.3 scope but blocked pending Vish's decision: AIMD input generation (see the AIMD section; AIMD execution and restart belong to 0.4). Unsupported requests must fail before writing. For 0.3 this includes structure generation, NEB, frequencies, hybrids, DFT+U, spin-orbit coupling, noncollinear magnetism, charged-cell setup, variable-cell relaxation, NPT, scheduler-script generation, VASP execution, submission, monitoring, restart, and automatic error repair. Scheduler rendering is deferred to 0.4 with job management. Existing experimental commands outside this contract remain experimental.
 
+**Resolved 2026-08-21.** That last sentence and approved routing #3 pulled
+against each other for one command. `atomix restart` overwrote `POSCAR` from
+`CONTCAR` and rewrote `INCAR` in place through `VASPCalculator.setup_restart()`,
+with no dry run, no preview, and no overwrite guard: an existing experimental
+command that was also a second writer of the files #3 reserves to the renderer.
+Routing #3 wins. Both the command and `setup_restart()` now raise without
+reading or writing anything, and restart moves to the 0.4 execution and
+continuation scope. The grandfather clause therefore covers only experimental
+commands that do **not** write `POSCAR`, `INCAR`, `KPOINTS`, or
+`atomix-input.json`. `atomix submit` still qualifies: it writes a scheduler
+script and never touches a calculation input file. `FrequencyCalculation.setup()`
+remains the one sanctioned exception, explicitly left untouched and unexposed by
+the Python API section below.
+
 ## Request schema
 
 The canonical boundary is structured data, not natural language. Natural-language mapping belongs to 0.8 and must later produce this same schema before it can reach a writer.

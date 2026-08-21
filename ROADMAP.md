@@ -123,6 +123,14 @@ Outcome: submit, monitor, continue, and diagnose a VASP calculation.
       execution, status, and restart state below.
 - [ ] Generate Slurm submissions with a no-submit dry run.
 - [ ] Classify not-started, running, incomplete, completed, and failed calculations.
+- [ ] Redesign restart, retired from `0.3.0` on 2026-08-21 for writing `POSCAR`
+      and `INCAR` outside the renderer with no preview and no overwrite guard.
+      The behavior to reproduce, from the implementation in git history at
+      `7a4d87e`: copy `CONTCAR` to `POSCAR`, refuse when `CONTCAR` is missing or
+      empty, set `ISTART=1` when a non-empty `WAVECAR` exists and `ICHARG=1`
+      when a non-empty `CHGCAR` exists, then rewrite `INCAR` from the
+      calculation-type defaults. An in-place overwrite needs a dry run and a
+      justification against the campaign state file below.
 - [ ] Handle segmented continuation without losing provenance via a durable
       per-campaign state file that `0.5.0` can index. The filesystem stays the
       system of record; the state file must be rebuildable from calculation

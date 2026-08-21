@@ -557,46 +557,32 @@ def validate(directory: str, as_json: bool) -> None:
 
 
 @cli.command()
-@click.argument("directory", type=click.Path(exists=True), default=".")
+@click.argument("directory", type=click.Path(), default=".")
 @click.option("--type", "-t", "calc_type", default="relax", help="Calculation type for INCAR")
 def restart(directory: str, calc_type: str) -> None:
-    """Set up calculation for restart from incomplete run.
+    """Deferred to 0.4.0. Refuses without reading or writing anything.
 
-    Copies CONTCAR to POSCAR and sets ISTART/ICHARG based on
-    available WAVECAR/CHGCAR files.
+    This overwrote POSCAR from CONTCAR and rewrote INCAR in place. 0.3 has
+    exactly one writer, the renderer behind `atomix generate`, so a command
+    that edits a calculation directory outside it is refused rather than left
+    reachable.
+
+    Restart returns in 0.4.0 with execution, status, and segmented
+    continuation, where an in-place overwrite can be justified against durable
+    per-campaign state.
     """
-    from atomix.calculators.vasp import VASPCalculator
-
-    calc = VASPCalculator(directory)
-
-    # First validate
-    validation = calc.validate_outputs()
-    if validation["status"] == "completed" and validation["valid"]:
-        click.echo("Calculation already completed successfully.")
-        return
-
-    if not validation["can_restart"]:
-        click.echo("Cannot restart: no valid CONTCAR found.", err=True)
-        raise click.Abort()
-
-    try:
-        files = calc.setup_restart(calc_type)
-        click.echo(f"Restart setup complete in {directory}/")
-        for name, _path in files.items():
-            click.echo(f"  - Updated {name}")
-
-        # Show what restart settings were applied
-        incar_path = Path(directory) / "INCAR"
-        if incar_path.exists():
-            content = incar_path.read_text()
-            if "ISTART" in content:
-                click.echo("\n  WAVECAR restart enabled (ISTART=1)")
-            if "ICHARG" in content:
-                click.echo("  CHGCAR restart enabled (ICHARG=1)")
-
-    except FileNotFoundError as e:
-        click.echo(f"Restart failed: {e}", err=True)
-        raise click.Abort() from e
+    click.echo("atomix restart is deferred to 0.4.0.", err=True)
+    click.echo(
+        "\nIt overwrote POSCAR from CONTCAR and rewrote INCAR in place, outside the\n"
+        "renderer and with no preview and no overwrite guard. 0.3 writes calculation\n"
+        "inputs only through `atomix generate`, which validates and previews first.\n"
+        "\nRestart is being redesigned together with execution and segmented\n"
+        "continuation. Until then, generate a fresh calculation directory:\n"
+        "\n    atomix generate --request REQUEST.yaml --output NEW_DIR\n"
+        "\nNothing was read or written.",
+        err=True,
+    )
+    raise click.exceptions.Exit(1)
 
 
 @cli.command()

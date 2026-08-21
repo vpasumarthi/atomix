@@ -4,7 +4,7 @@ Uses pymatgen for robust VASP I/O handling.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import numpy as np
 from ase import Atoms
@@ -319,58 +319,32 @@ class VASPCalculator:
         incar.update(self.parameters)
         return incar
 
-    def setup_restart(self, calc_type: str = "relax") -> dict[str, Path]:
-        """Set up calculation for restart from incomplete run.
+    def setup_restart(self, calc_type: str = "relax") -> NoReturn:
+        """Deferred to 0.4.0. Raises without reading or writing anything.
 
-        Uses CONTCAR as new POSCAR and sets ISTART/ICHARG for wavefunction
-        and charge density restart if available.
+        This overwrote `POSCAR` from `CONTCAR` and rewrote `INCAR` in place, a
+        second writer outside the renderer with no dry run, no preview, and no
+        refusal to overwrite. 0.3 has exactly one writer, so it is retired here
+        rather than left reachable.
 
-        Parameters
-        ----------
-        calc_type : str
-            Calculation type for INCAR defaults.
-
-        Returns
-        -------
-        dict[str, Path]
-            Paths to modified/created files.
+        Restart is redesigned in 0.4.0 alongside execution, status, and
+        segmented continuation, where an overwrite in place can be justified
+        against durable per-campaign state instead of happening silently. The
+        behavior it must reproduce is recorded in the `0.4.0` section of
+        `ROADMAP.md`; the retired implementation is in git history at `7a4d87e`.
 
         Raises
         ------
-        FileNotFoundError
-            If no CONTCAR exists for restart.
+        NotImplementedError
+            Always.
         """
-        contcar = self.directory / "CONTCAR"
-        wavecar = self.directory / "WAVECAR"
-        chgcar = self.directory / "CHGCAR"
-        poscar = self.directory / "POSCAR"
-        incar_path = self.directory / "INCAR"
-
-        if not contcar.exists() or contcar.stat().st_size == 0:
-            raise FileNotFoundError(f"No valid CONTCAR found in {self.directory}")
-
-        files: dict[str, Path] = {}
-
-        # Copy CONTCAR to POSCAR
-        import shutil
-
-        shutil.copy(contcar, poscar)
-        files["POSCAR"] = poscar
-
-        # Update INCAR for restart
-        incar_dict = self.get_incar_dict(calc_type)
-
-        # Set restart flags based on available files
-        if wavecar.exists() and wavecar.stat().st_size > 0:
-            incar_dict["ISTART"] = 1  # Read existing wavefunction
-        if chgcar.exists() and chgcar.stat().st_size > 0:
-            incar_dict["ICHARG"] = 1  # Read existing charge density
-
-        incar = Incar(incar_dict)
-        incar.write_file(str(incar_path))
-        files["INCAR"] = incar_path
-
-        return files
+        raise NotImplementedError(
+            "VASPCalculator.setup_restart() is deferred to 0.4.0. It overwrote "
+            "POSCAR and INCAR in place, outside the renderer and without a preview "
+            "or an overwrite guard. Restart is being redesigned together with "
+            "execution and segmented continuation; until then, generate a fresh "
+            "calculation directory with `atomix generate`."
+        )
 
     def validate_outputs(self) -> dict[str, Any]:
         """Validate calculation outputs and check for common errors.
