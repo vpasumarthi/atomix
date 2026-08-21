@@ -120,6 +120,24 @@ class TestOccupation:
 
         assert "tetrahedron_not_static" in codes(validate(request, pt_atoms))
 
+    @pytest.mark.parametrize("scheme", ["gaussian", "fermi", "methfessel-paxton"])
+    def test_every_smearing_scheme_requires_sigma(
+        self, base_dir: Path, pt_atoms: Atoms, scheme: str
+    ) -> None:
+        request = build(base_dir, electronic={"ediff_ev": 1e-6, "occupation": scheme})
+
+        assert "missing_sigma" in codes(validate(request, pt_atoms))
+
+    @pytest.mark.parametrize("scheme", ["gaussian", "fermi", "methfessel-paxton"])
+    def test_every_smearing_scheme_accepts_positive_sigma(
+        self, base_dir: Path, pt_atoms: Atoms, scheme: str
+    ) -> None:
+        request = build(
+            base_dir, electronic={"ediff_ev": 1e-6, "occupation": scheme, "sigma_ev": 0.05}
+        )
+
+        assert not has_errors(validate(request, pt_atoms))
+
     def test_tetrahedron_with_single_kpoint_is_an_error(
         self, base_dir: Path, pt_atoms: Atoms
     ) -> None:

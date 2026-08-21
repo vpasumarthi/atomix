@@ -79,8 +79,9 @@ method:
   initial_magmoms: null        # required per atom when spin=collinear
 electronic:
   ediff_ev: 1.0e-6             # default
-  occupation: gaussian         # required; tetrahedron is static-only
-  sigma_ev: 0.05               # required except for tetrahedron
+  occupation: gaussian         # required: gaussian | fermi | methfessel-paxton | tetrahedron
+                               # tetrahedron is static-only
+  sigma_ev: 0.05               # required for the smearing schemes; must be null for tetrahedron
 kpoints:
   mesh: [15, 15, 15]           # required; explicit meshes only in 0.3
   centering: gamma             # gamma | monkhorst-pack
@@ -150,9 +151,11 @@ Atomix must not silently choose `ENCUT`, dispersion, spin state, occupation meth
 
 There is no arbitrary `incar_overrides` escape hatch in 0.3. Every emitted tag must come from a typed field or a fixed default in this contract. Unknown tags and an `incar_overrides` field are errors. Additional tags require a schema revision with an explicit type, calculation-type rules, and tests.
 
-Typed values map deterministically: PBE to `GGA=PE`; `none`/`d3-zero`/`d3-bj` dispersion to no `IVDW`/`IVDW=11`/`IVDW=12`; unpolarized/collinear spin to `ISPIN=1`/`ISPIN=2` plus `MAGMOM`; and gaussian/fermi/mp1/tetrahedron occupation to `ISMEAR=0/-1/1/-5`. `SIGMA` is rendered for the first three and omitted for tetrahedron. Tetrahedron is permitted only for `static`; it is an error for `relax` and for any later AIMD schema. These mappings are serialization rules, not claims that the selected method is converged or appropriate.
+Typed values map deterministically: PBE to `GGA=PE`; `none`/`d3-zero`/`d3-bj` dispersion to no `IVDW`/`IVDW=11`/`IVDW=12`; unpolarized/collinear spin to `ISPIN=1`/`ISPIN=2` plus `MAGMOM`; and gaussian/fermi/methfessel-paxton/tetrahedron occupation to `ISMEAR=0/-1/1/-5`. `SIGMA` is rendered for the three smearing schemes and omitted for tetrahedron. `methfessel-paxton` renders `ISMEAR=1`, that is Methfessel-Paxton order 1. If a higher MP order is ever needed it must be added as an explicit scientific field, never by adding order-suffixed enum values such as `mp2`. Tetrahedron is permitted only for `static`; it is an error for `relax` and for any later AIMD schema. These mappings are serialization rules, not claims that the selected method is converged or appropriate.
 
-When spin is `unpolarized`, `initial_magmoms` must be null. When spin is `collinear`, it must contain one finite number per atom. For gaussian, fermi, and mp1 occupations, `sigma_ev` must be finite and positive. For tetrahedron it must be null, not silently ignored.
+When spin is `unpolarized`, `initial_magmoms` must be null. When spin is `collinear`, it must contain one finite number per atom.
+
+The **smearing schemes** are `gaussian`, `fermi`, and `methfessel-paxton`. For all three, `sigma_ev` must be present, finite, and positive. For `tetrahedron`, `sigma_ev` must be null; it is an error to supply it, never silently ignored. This is the single definition of the smearing set, and the validation section below uses exactly these names.
 
 ## Validation and diagnostics
 
@@ -179,7 +182,7 @@ Required errors:
 - a structure path that is absolute or resolves outside `base_dir`;
 - a `calculation.system` label containing a newline, control character, or more than 80 Unicode code points;
 - non-null initial moments with unpolarized spin, or missing/wrong-length/non-finite moments with collinear spin;
-- missing, non-finite, or nonpositive `sigma_ev` for gaussian/fermi/mp1, or non-null `sigma_ev` for tetrahedron;
+- missing, non-finite, or nonpositive `sigma_ev` for any smearing scheme (`gaussian`, `fermi`, `methfessel-paxton`), or non-null `sigma_ev` for `tetrahedron`;
 - in write preflight, any already-existing destination.
 
 Required warnings:

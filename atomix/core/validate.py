@@ -34,7 +34,8 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 POTCAR_LABEL_PATTERN = re.compile(r"^[A-Z][a-z]?(?:_[A-Za-z0-9]+)?$")
 
 #: Occupation schemes that require a finite, positive smearing width.
-SMEARING_OCCUPATIONS = ("gaussian", "methfessel-paxton")
+#: Tetrahedron is deliberately absent: it must have sigma_ev null.
+SMEARING_OCCUPATIONS = ("gaussian", "fermi", "methfessel-paxton")
 
 MAX_SYSTEM_LABEL_CODE_POINTS = 80
 
