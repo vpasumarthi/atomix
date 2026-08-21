@@ -250,7 +250,7 @@ class TestExistingCommands:
         """Test generate command help."""
         result = runner.invoke(cli, ["generate", "--help"])
         assert result.exit_code == 0
-        assert "Generate simulation inputs" in result.output
+        assert "Generate deterministic, validated VASP inputs" in result.output
 
     def test_submit_help(self, runner: CliRunner) -> None:
         """Test submit command help."""

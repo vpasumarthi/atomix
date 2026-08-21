@@ -64,12 +64,21 @@ class RenderedPlan:
         """Return the SHA-256 of one rendered file."""
         return _sha256(self.files[name])
 
+    def digest(self, name: str) -> str:
+        """Return the hash to report for `name`.
+
+        Identical to `sha256` for every file but the manifest, whose hash is
+        precomputed and carried separately because the manifest never contains
+        a hash of itself. Callers reporting or verifying a whole plan use this
+        so the exception lives in one place.
+        """
+        return self.manifest_sha256 if name == MANIFEST_NAME else self.sha256(name)
+
     def preview(self) -> str:
         """Return the full canonical preview text for dry-run display."""
         blocks = []
         for name in FILE_ORDER:
-            digest = self.manifest_sha256 if name == MANIFEST_NAME else self.sha256(name)
-            blocks.append(f"--- {name}  sha256={digest}\n{self.files[name]}")
+            blocks.append(f"--- {name}  sha256={self.digest(name)}\n{self.files[name]}")
         return "\n".join(blocks)
 
 

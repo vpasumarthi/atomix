@@ -112,97 +112,132 @@ def inspect_vasp(directory: Path, as_json: bool, diagnostics: bool) -> None:
 
 
 @cli.command()
-@click.argument("prompt")
-@click.option("--structure", "-s", type=click.Path(exists=True), help="Input structure file")
-@click.option("--output", "-o", type=click.Path(), default=".", help="Output directory")
-@click.option("--provider", "-p", default="anthropic", help="LLM provider")
-@click.option("--model", "-m", default=None, help="Model name (provider-specific)")
-@click.option("--dry-run", is_flag=True, help="Show what would be generated without calling LLM")
+@click.option(
+    "--request",
+    "request_path",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Request document (.yaml, .yml, or .json). Mutually exclusive with parameter flags.",
+)
+@click.option(
+    "--output",
+    "-o",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="Calculation directory to create. It must not already exist.",
+)
+@click.option("--dry-run", is_flag=True, help="Validate and preview every file; write nothing")
+@click.option(
+    "--structure",
+    "-s",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Input structure file in any format ASE reads",
+)
+@click.option("--type", "calc_type", default=None, help="Calculation type: static or relax")
+@click.option("--system", default=None, help="Optional label recorded in INCAR and the manifest")
+@click.option("--functional", default=None, help="Exchange-correlation functional: PBE")
+@click.option("--encut", type=float, default=None, help="Plane-wave cutoff in eV")
+@click.option("--dispersion", default=None, help="Dispersion: none, d3-zero, or d3-bj")
+@click.option("--spin", default=None, help="Spin treatment: unpolarized or collinear")
+@click.option(
+    "--magmom",
+    "magmoms",
+    multiple=True,
+    type=float,
+    help="Initial magnetic moment, repeated once per atom. Required for collinear spin.",
+)
+@click.option("--ediff", type=float, default=None, help="Electronic convergence in eV")
+@click.option(
+    "--occupation",
+    default=None,
+    help="Occupation: gaussian, fermi, methfessel-paxton, or tetrahedron",
+)
+@click.option("--sigma", type=float, default=None, help="Smearing width in eV")
+@click.option("--kpoints", default=None, help="Explicit mesh as three integers, e.g. 15,15,15")
+@click.option("--centering", default=None, help="K-point centering: gamma or monkhorst-pack")
+@click.option("--potcar-family", default=None, help="POTCAR family: PBE_52 or PBE_54")
+@click.option(
+    "--potcar-label",
+    "potcar_labels",
+    multiple=True,
+    help="POTCAR declaration as SPECIES=LABEL, repeated once per species, e.g. Pt=Pt_pv",
+)
+@click.option("--max-steps", type=int, default=None, help="Relaxation ionic step limit")
+@click.option(
+    "--force-tolerance", type=float, default=None, help="Relaxation force tolerance in eV/A"
+)
+@click.option("--optimizer", default=None, help="Relaxation optimizer: conjugate-gradient")
+@click.option("--cell", default=None, help="Relaxation cell treatment: fixed")
 def generate(
-    prompt: str,
-    structure: str | None,
-    output: str,
-    provider: str,
-    model: str | None,
+    request_path: Path | None,
+    output: Path,
     dry_run: bool,
+    structure: Path | None,
+    calc_type: str | None,
+    system: str | None,
+    functional: str | None,
+    encut: float | None,
+    dispersion: str | None,
+    spin: str | None,
+    magmoms: tuple[float, ...],
+    ediff: float | None,
+    occupation: str | None,
+    sigma: float | None,
+    kpoints: str | None,
+    centering: str | None,
+    potcar_family: str | None,
+    potcar_labels: tuple[str, ...],
+    max_steps: int | None,
+    force_tolerance: float | None,
+    optimizer: str | None,
+    cell: str | None,
 ) -> None:
-    """Generate simulation inputs from natural language.
+    """Generate deterministic, validated VASP inputs from a structured request.
 
-    PROMPT is the natural language description of the desired simulation.
+    Supply either --request pointing at a request document, or the parameter
+    flags. Both forms normalize to the identical request and render identical
+    bytes, so they are mutually exclusive rather than merged.
+
+    Every scientific choice is required. Atomix never picks ENCUT, dispersion,
+    spin state, occupation, k-point mesh, or POTCAR label for you; only
+    mechanical settings carry defaults. Atomix also never locates, reads, or
+    writes POTCAR content, so no POTCAR appears in the output.
+
+    --dry-run validates, renders, and previews every intended file without
+    changing the filesystem. Writing refuses any destination that already
+    exists, including an empty directory, and there is no force option.
+    Neither mode calls an LLM, VASP, or a scheduler.
 
     Example:
-        atomix generate "Relax Cu(111) 3x3 slab, 4 layers, PBE+D3"
+        atomix generate --request pt-static.yaml --output calc --dry-run
     """
-    click.echo(f"Generating simulation setup for: {prompt}")
+    from atomix.cli.generate import run_generate
 
-    # Load structure if provided. Reading a structure requires ase, so the
-    # import is deferred to here (a no-structure dry run needs no heavy deps).
-    atoms = None
-    if structure:
-        from ase.io import read as ase_read
+    flags = {
+        "structure": structure,
+        "type": calc_type,
+        "system": system,
+        "functional": functional,
+        "encut": encut,
+        "dispersion": dispersion,
+        "spin": spin,
+        "magmoms": magmoms,
+        "ediff": ediff,
+        "occupation": occupation,
+        "sigma": sigma,
+        "kpoints": kpoints,
+        "centering": centering,
+        "potcar_family": potcar_family,
+        "potcar_labels": potcar_labels,
+        "max_steps": max_steps,
+        "force_tolerance": force_tolerance,
+        "optimizer": optimizer,
+        "cell": cell,
+    }
 
-        atoms = ase_read(structure)
-        click.echo(f"Loaded structure: {len(atoms)} atoms, {atoms.get_chemical_formula()}")
-
-    if dry_run:
-        click.echo("\n[Dry run - would call LLM with above prompt]")
-        click.echo(f"Provider: {provider}")
-        click.echo(f"Output directory: {output}")
-        return
-
-    # Heavy imports deferred until an actual generation run is needed.
-    from atomix.ai.generator import NLGenerator
-    from atomix.calculators.vasp import VASPCalculator
-
-    # Initialize generator
-    gen = NLGenerator(provider=provider, model=model) if model else NLGenerator(provider=provider)
-
-    # Load documentation for RAG context
-    docs_path = Path(__file__).parent.parent / "ai" / "docs"
-    if docs_path.exists():
-        gen.load_docs(docs_path)
-
-    # Generate parameters from natural language
-    try:
-        result = gen.generate(prompt, atoms=atoms)
-    except Exception as e:
-        click.echo(f"Error calling LLM: {e}", err=True)
-        raise click.Abort() from e
-
-    # Extract parameters
-    incar = result.get("incar", {})
-    kpoints = result.get("kpoints", {"type": "gamma", "grid": [1, 1, 1]})
-    calc_type = result.get("calc_type", "static")
-    warnings = result.get("warnings", [])
-
-    # Check if we need to generate structure
-    struct_info = result.get("structure", {})
-    if struct_info.get("action") == "generate" and atoms is None:
-        click.echo(
-            f"Note: Structure generation requested: {struct_info.get('description', 'N/A')}",
-            err=True,
-        )
-        click.echo("Please provide a structure file with -s/--structure", err=True)
-        raise click.Abort()
-
-    if atoms is None:
-        click.echo("Error: No structure provided and none could be generated", err=True)
-        raise click.Abort()
-
-    # Write VASP inputs
-    calculator = VASPCalculator(output, **incar)
-    files = calculator.write_inputs(atoms, calc_type, kpoints=kpoints)
-
-    # Report results
-    click.echo(f"\nSetup complete in {output}/")
-    click.echo(f"  Calculation type: {calc_type}")
-    for name, _path in files.items():
-        click.echo(f"  - {name}")
-
-    if warnings:
-        click.echo("\nWarnings:")
-        for w in warnings:
-            click.echo(f"  - {w}")
+    if not run_generate(request_path, flags, output, dry_run=dry_run):
+        raise click.exceptions.Exit(1)
 
 
 @cli.command()

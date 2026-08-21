@@ -8,7 +8,7 @@ read_when:
 
 # VASP input contract for Atomix 0.3
 
-**Status:** routing approved 2026-08-20; AIMD mapping still blocked; not implemented  
+**Status:** routing approved 2026-08-20; static and relaxation generation implemented and wired to `atomix generate` 2026-08-21; AIMD mapping still blocked  
 **Release outcome:** generate inspectable VASP inputs for a bounded set of calculation types, without finding POTCARs or running/submitting VASP.
 
 This document uses **must** for an acceptance requirement and **proposed** for a choice Vish has not approved. It separates the repository's measured behavior from the intended 0.3 behavior so documentation does not present scaffolding as a working contract.
@@ -30,6 +30,17 @@ One decision still blocks its affected surface:
 Static and relaxation schema design may be reviewed and implemented independently of the AIMD blocker.
 
 ## What exists now
+
+**Superseded 2026-08-21.** The audit below was measured before implementation.
+These bullets no longer hold: `atomix generate` is now the deterministic
+structured command described by this contract, not an LLM-first prompt command;
+nothing in `atomix/cli/` imports `atomix/ai/`; and input-generation coverage now
+includes golden content fixtures, schema rejection tests, dry-run/write
+equivalence, collision, and partial-write tests. The bullets about
+`VASPCalculator.write_inputs()`, unchecked `calc_type`, the minimal type
+defaults, automatic k-points, and `setup()`'s impure `pop` still hold: they
+describe the file-mode calculation classes, which Stage 7 retires as a writing
+path. AIMD fixtures remain absent because the mapping is still blocked.
 
 Measured from `atomix/calculators/vasp.py`, `atomix/core/calculation.py`, `atomix/cli/main.py`, `atomix/ai/generator.py`, and their tests:
 
@@ -206,8 +217,19 @@ Approved CLI boundary (routing decided 2026-08-20):
 ```text
 atomix generate --request REQUEST.yaml --output CALC_DIR --dry-run
 atomix generate --request REQUEST.yaml --output CALC_DIR
-atomix generate --structure POSCAR --type static --encut 400 --output CALC_DIR --dry-run
+atomix generate --structure POSCAR --type static --functional PBE --encut 520 \
+  --dispersion none --spin unpolarized --occupation gaussian --sigma 0.05 \
+  --kpoints 15,15,15 --centering gamma --potcar-family PBE_54 --potcar-label Pt=Pt \
+  --output CALC_DIR --dry-run
 ```
+
+The flag form is long because this contract requires every scientific choice.
+A shorter example would be a command that cannot run: an omitted `--dispersion`,
+`--spin`, `--occupation`, `--kpoints`, `--centering`, `--potcar-family`, or
+`--potcar-label` is a missing required field, not a defaulted one. The flags
+only assemble schema-shaped data; `Request.from_dict` decides what any of it
+means, so a flag can never validate differently from the same field in a
+document.
 
 `--request` accepts a request document as an alternative to explicit CLI
 parameters. Both forms must normalize to the identical request before
@@ -220,17 +242,29 @@ validation, and must produce byte-identical output for equivalent input.
 - `--request` and explicit parameter flags are mutually exclusive. Supplying
   both must fail before any read or write, rather than merging them.
 - A request document carries no output path. `--output` is always supplied on
-  the command line, so a request stays portable across directories.
+  the command line, so a request stays portable across directories. It is
+  required in both modes and has no default: `.` always exists, and 0.3 refuses
+  an existing destination, so defaulting it would guarantee failure.
 
 `--dry-run` must:
 
 1. parse and normalize the request;
 2. read the structure once;
 3. validate all fields and cross-field rules;
-4. render every intended file in memory;
-5. print canonical diagnostics, file list, full text preview, and SHA-256 of each rendered file after rendering; the manifest does not embed its own hash;
-6. return `0` only with no errors;
-7. make no filesystem changes and never call an LLM, VASP, or scheduler.
+4. run the read-only write preflight against `--output`;
+5. render every intended file in memory;
+6. print canonical diagnostics, file list, full text preview, and SHA-256 of each rendered file after rendering; the manifest does not embed its own hash;
+7. return `0` only with no errors;
+8. make no filesystem changes and never call an LLM, VASP, or scheduler.
+
+Step 4 was added on 2026-08-21. Preflight is read-only, so it breaks no dry-run
+guarantee, and without it a dry run reports a request as valid while its write
+is certain to fail on an existing destination. A dry run must predict write
+mode, not merely the request. Validation and preflight diagnostics are merged
+into one canonically ordered report.
+
+Only validation warnings reach the manifest. Preflight findings describe the
+destination, which must never enter a deterministic file.
 
 Write mode runs the identical parse/validate/render pipeline followed by write preflight. It must refuse any existing destination, including an empty directory. The parent directory must already exist. Atomix writes the complete set to a uniquely named temporary sibling directory on the same filesystem, verifies the preview hashes, and atomically renames it to the absent destination. Any failure before the rename removes only that tool-created temporary directory and leaves the destination absent. There is no overwrite/force option in 0.3.
 

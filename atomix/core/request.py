@@ -498,8 +498,11 @@ def _build_type_parameters(calc_type: str, raw: Any) -> RelaxParameters | None:
     # VASP version range, and MDALGO/SMASS mapping are not decided. Accepting a
     # candidate shape here would let unreviewed defaults reach a renderer.
     raise RequestError(
-        "calculation.type: 'aimd' is unsupported_choice until the AIMD parameter "
-        "mapping is approved; see docs/vasp_input_contract_0.3.md"
+        "calculation.type: 'aimd' is blocked until the AIMD ensemble, thermostat, "
+        "supported VASP version range, and MDALGO/SMASS mapping are approved; "
+        "see docs/vasp_input_contract_0.3.md",
+        code="unsupported_choice",
+        field="calculation.type",
     )
 
 

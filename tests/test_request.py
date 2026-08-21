@@ -168,11 +168,19 @@ class TestRejection:
 
 class TestAimdBlocked:
     def test_aimd_returns_unsupported_choice(self, base_dir: Path) -> None:
+        """The code and field carry the verdict, not the message text.
+
+        A caller renders this through `diagnostic_from_request_error`, which
+        reads `code` and `field`; matching prose would let those drift.
+        """
         data = minimal_static()
         data["calculation"]["type"] = "aimd"
 
-        with pytest.raises(RequestError, match="unsupported_choice"):
+        with pytest.raises(RequestError) as excinfo:
             Request.from_dict(data, base_dir=base_dir)
+
+        assert excinfo.value.code == "unsupported_choice"
+        assert excinfo.value.field == "calculation.type"
 
     def test_aimd_is_a_known_type_not_an_enum_error(self, base_dir: Path) -> None:
         """AIMD stays in 0.3 scope, so it must not fail as an unknown enum."""

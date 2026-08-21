@@ -26,7 +26,7 @@ import tempfile
 from pathlib import Path
 
 from atomix.core.diagnostics import Diagnostic, error, has_errors, sort_diagnostics
-from atomix.core.render import FILE_ORDER, MANIFEST_NAME, RenderedPlan
+from atomix.core.render import FILE_ORDER, RenderedPlan
 
 
 class WriteError(RuntimeError):
@@ -166,7 +166,7 @@ def _verify(plan: RenderedPlan, staging: Path) -> None:
     for name in FILE_ORDER:
         written = (staging / name).read_bytes()
         actual = hashlib.sha256(written).hexdigest()
-        expected = plan.manifest_sha256 if name == MANIFEST_NAME else plan.sha256(name)
+        expected = plan.digest(name)
         if actual != expected:
             raise WriteError(
                 f"{name} does not match its preview hash "

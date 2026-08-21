@@ -80,15 +80,15 @@ request schema is the single source of truth, and the renderer is the only
 component that writes input files. Contract:
 [`docs/vasp_input_contract_0.3.md`](docs/vasp_input_contract_0.3.md).
 
-- [ ] Support static and relaxation input schemas.
+- [x] Support static and relaxation input schemas.
 - [ ] Support the AIMD input schema. **Blocked** pending the ensemble,
       thermostat, VASP-version-range, and `MDALGO`/`SMASS` mapping decisions.
       Until they are approved, `calculation.type: aimd` returns
       `unsupported_choice`. AIMD execution and restart stay in `0.4.0`.
-- [ ] `atomix generate --dry-run` validates and previews all intended files.
-- [ ] Accept `--request <file>` as an alternative to explicit CLI parameters;
+- [x] `atomix generate --dry-run` validates and previews all intended files.
+- [x] Accept `--request <file>` as an alternative to explicit CLI parameters;
       both forms normalize to the identical request.
-- [ ] Write POSCAR, INCAR, KPOINTS, and the `atomix-input.json` manifest only
+- [x] Write POSCAR, INCAR, KPOINTS, and the `atomix-input.json` manifest only
       after validation. Scheduler-script rendering is deferred to `0.4.0`.
 - [ ] Retire `setup()` as an independent writing path; keep the calculation
       class hierarchy and move toward request-producing methods (`to_request()`).
