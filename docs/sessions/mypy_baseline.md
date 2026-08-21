@@ -119,7 +119,7 @@ Legend: 🟢 likely-easy (unambiguous mechanical fix) · 🟡 needs-decision (AP
 - [ ] 🟡 (if it resurfaces under full-follow) `Poscar()` got `Structure | Molecule`; expects `Structure | IStructure`. Guard against `Molecule` or narrow.
 
 ### atomix/core/calculation.py — was 19 (now ~5)
-- [ ] 🟡 `:134, :216, :350, :456, :606` `override` — subclass `setup()` returns `dict[str, Path]` but `BaseCalculation.setup()` is annotated `-> None`. Fix the base-class return annotation; one edit resolves all 5.
+- [x] 🟡 `:134, :216, :350, :456, :606` `override` — subclass `setup()` returns `dict[str, Path]` but `BaseCalculation.setup()` is annotated `-> None`. **Resolved 4 of 5 on 2026-08-21** by Stage 7 of the 0.3 contract: `Static`, `Relax`, `AIMD`, and `NPT` `setup()` now raise and are annotated `-> NoReturn`, which is compatible with the base. `:606` `FrequencyCalculation` remains, and stays out of scope by contract. The suggested fix here, annotating the base `-> dict[str, Path]`, was measured and rejected: it introduces a new `override` error on `NEBCalculation.setup()`, which returns `None`.
 - [ ] 🔴 `:568` `arg-type` — `BFGS(NEB(...))` passes a `NEB` where `Atoms` is expected. ASE's `BFGS` does accept a `NEB` optimizable; likely a stub limitation, confirm.
 - [x] ✅ syntax ×13 — cleared by py3.10 bump.
 

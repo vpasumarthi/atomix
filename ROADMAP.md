@@ -90,11 +90,18 @@ component that writes input files. Contract:
       both forms normalize to the identical request.
 - [x] Write POSCAR, INCAR, KPOINTS, and the `atomix-input.json` manifest only
       after validation. Scheduler-script rendering is deferred to `0.4.0`.
-- [ ] Retire `setup()` as an independent writing path; keep the calculation
-      class hierarchy and move toward request-producing methods (`to_request()`).
-- [ ] `Workflow.run_sequential` and `run_step` raise `NotImplementedError`
-      before any filesystem access, pointing at `atomix generate` and `0.4.0`.
-      The direct ASE/MLIP path (`run_direct` and its callers) is unaffected.
+- [x] Retire `setup()` as an independent writing path; keep the calculation
+      class hierarchy. `setup()` now raises on `Static`, `Relax`, `AIMD`
+      (`NVT`/`NVE` inherit), and `NPT`; `NEB` and `Frequency` stay untouched.
+      `to_request()` moved to `0.4.0`: the calculation classes take raw VASP
+      tags as `**kwargs`, so a request-producing method would either invent the
+      typed fields this contract requires or force the `0.4` constructor to be
+      designed now. Reasoning recorded in the contract.
+- [x] `Workflow.run_sequential` and `run_step` raise `NotImplementedError`
+      before any filesystem access for **file-mode** steps, pointing at
+      `atomix generate` and `0.4.0`. The direct ASE/MLIP path (`run_direct` and
+      its callers) is unaffected, and direct-mode multi-step chaining through
+      `run_sequential` keeps working, now without stray VASP inputs.
 - [x] Keep the LLM path unexposed; natural language returns at `0.8.0` only as a
       producer of validated requests.
 - [ ] Document conservative defaults, POTCAR boundaries, and unsupported requests.
@@ -108,6 +115,9 @@ Outcome: submit, monitor, continue, and diagnose a VASP calculation.
       Decided 2026-08-20: Custodian behind a `workflow` extra, no atomate2
       dependency, jobflow-remote deferred. See
       [`docs/workflow_backend_evaluation_0.4.md`](docs/workflow_backend_evaluation_0.4.md).
+- [ ] Give the calculation classes a schema-shaped constructor and
+      `to_request()`, deferred from `0.3.0`, designed together with the
+      execution, status, and restart state below.
 - [ ] Generate Slurm submissions with a no-submit dry run.
 - [ ] Classify not-started, running, incomplete, completed, and failed calculations.
 - [ ] Handle segmented continuation without losing provenance via a durable

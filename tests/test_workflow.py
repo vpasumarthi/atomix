@@ -9,6 +9,9 @@ from ase.build import bulk
 from ase.calculators.emt import EMT
 
 from atomix.core.calculation import (
+    NPTCalculation,
+    NVECalculation,
+    NVTCalculation,
     RelaxCalculation,
     StaticCalculation,
 )
@@ -187,15 +190,21 @@ class TestStaticCalculation:
         with pytest.raises(NotImplementedError, match="external job submission"):
             calc.run()
 
-    def test_static_setup_creates_files(self, cu_atoms: Atoms, tmp_path: Path) -> None:
-        """Test that setup creates VASP input files."""
-        calc = StaticCalculation(cu_atoms, directory=tmp_path, ENCUT=400)
-        files = calc.setup()
+    def test_static_setup_is_retired_and_writes_nothing(
+        self, cu_atoms: Atoms, tmp_path: Path
+    ) -> None:
+        """0.3 has one writer: the renderer behind `atomix generate`.
 
-        assert "POSCAR" in files
-        assert "INCAR" in files
-        assert (tmp_path / "POSCAR").exists()
-        assert (tmp_path / "INCAR").exists()
+        This replaces a test that asserted setup() creates POSCAR and INCAR.
+        That behavior was a second writing path with no request schema, no
+        validation, no preview, and no manifest.
+        """
+        calc = StaticCalculation(cu_atoms, directory=tmp_path, ENCUT=400)
+
+        with pytest.raises(NotImplementedError, match="atomix generate"):
+            calc.setup()
+
+        assert list(tmp_path.iterdir()) == []
 
 
 class TestRelaxCalculation:
@@ -319,3 +328,119 @@ class TestParseResults:
         result1 = calc.parse_results()
         result2 = calc.parse_results()
         assert result1 is result2
+
+
+class TestSetupRetired:
+    """`setup()` no longer writes for any calculation type in 0.3 scope."""
+
+    @pytest.fixture
+    def cu_atoms(self) -> Atoms:
+        return bulk("Cu", "fcc", a=3.6)
+
+    @pytest.mark.parametrize(
+        "calculation_class",
+        [StaticCalculation, RelaxCalculation, NVTCalculation, NPTCalculation, NVECalculation],
+    )
+    def test_setup_raises_without_writing(
+        self, calculation_class: type, cu_atoms: Atoms, tmp_path: Path
+    ) -> None:
+        calc = calculation_class(cu_atoms, directory=tmp_path)
+
+        with pytest.raises(NotImplementedError, match="atomix generate"):
+            calc.setup()
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_aimd_setup_names_the_blocked_mapping(self, cu_atoms: Atoms, tmp_path: Path) -> None:
+        """The AIMD defaults it used are not a substitute for the reviewed mapping."""
+        calc = NVTCalculation(cu_atoms, directory=tmp_path)
+
+        with pytest.raises(NotImplementedError, match="MDALGO/SMASS"):
+            calc.setup()
+
+
+class TestFileModeDeferred:
+    """File-mode workflow execution is deferred to 0.4.0 and must fail loudly."""
+
+    @pytest.fixture
+    def cu_atoms(self) -> Atoms:
+        return bulk("Cu", "fcc", a=3.6)
+
+    def test_run_sequential_raises_before_touching_the_filesystem(
+        self, cu_atoms: Atoms, tmp_path: Path
+    ) -> None:
+        """The raise must reach the caller, not become a result dictionary.
+
+        `run_sequential` catches Exception and appends
+        `{"converged": False, ...}`, so a guard inside the loop would be buried.
+        """
+        workflow = Workflow("file-mode", directory=tmp_path)
+        workflow.add_step(StaticCalculation(cu_atoms, directory=tmp_path))
+
+        with pytest.raises(NotImplementedError, match="0.4.0"):
+            workflow.run_sequential()
+
+        assert list(tmp_path.iterdir()) == []
+        assert workflow.results == []
+
+    def test_run_step_raises_before_touching_the_filesystem(
+        self, cu_atoms: Atoms, tmp_path: Path
+    ) -> None:
+        workflow = Workflow("file-mode", directory=tmp_path)
+        workflow.add_step(StaticCalculation(cu_atoms, directory=tmp_path))
+
+        with pytest.raises(NotImplementedError, match="atomix generate"):
+            workflow.run_step(0)
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_one_file_mode_step_blocks_a_mixed_workflow(
+        self, cu_atoms: Atoms, tmp_path: Path
+    ) -> None:
+        """Direct steps must not run partway before the file-mode step is reached."""
+        workflow = Workflow("mixed", directory=tmp_path)
+        workflow.add_step(StaticCalculation(cu_atoms, directory=tmp_path, calculator=EMT()))
+        workflow.add_step(StaticCalculation(cu_atoms, directory=tmp_path))
+
+        with pytest.raises(NotImplementedError, match="step\\(s\\) 1"):
+            workflow.run_sequential()
+
+        assert workflow.results == []
+
+
+class TestDirectChainingSurvives:
+    """`run_sequential` is the only multi-step chaining path, and it still works."""
+
+    @pytest.fixture
+    def cu_atoms(self) -> Atoms:
+        return bulk("Cu", "fcc", a=3.6)
+
+    def test_direct_steps_still_chain(self, cu_atoms: Atoms, tmp_path: Path) -> None:
+        workflow = Workflow("direct", directory=tmp_path)
+        workflow.add_step(
+            RelaxCalculation(cu_atoms, directory=tmp_path, calculator=EMT(), fmax=0.1, steps=5)
+        )
+        workflow.add_step(StaticCalculation(cu_atoms, directory=tmp_path, calculator=EMT()))
+
+        results = workflow.run_sequential()
+
+        assert len(results) == 2
+        assert all(r["converged"] for r in results)
+
+    def test_direct_run_leaves_no_stray_vasp_inputs(self, cu_atoms: Atoms, tmp_path: Path) -> None:
+        """Before 0.3 this wrote POSCAR, INCAR, and KPOINTS through setup()."""
+        workflow = Workflow("direct", directory=tmp_path)
+        workflow.add_step(StaticCalculation(cu_atoms, directory=tmp_path, calculator=EMT()))
+
+        workflow.run_sequential()
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_run_step_still_runs_a_direct_step(self, cu_atoms: Atoms, tmp_path: Path) -> None:
+        workflow = Workflow("direct", directory=tmp_path)
+        workflow.add_step(StaticCalculation(cu_atoms, directory=tmp_path, calculator=EMT()))
+
+        result = workflow.run_step(0)
+
+        assert result["converged"] is True
+        assert list(tmp_path.iterdir()) == []

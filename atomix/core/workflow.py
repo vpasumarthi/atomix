@@ -1,5 +1,6 @@
 """Workflow orchestration for atomix."""
 
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -33,10 +34,9 @@ class Workflow:
     >>> mlip = MACECalculator(model="medium")
     >>> results = workflow.run_direct(atoms, mlip.get_calculator())
     >>>
-    >>> # File-based execution (VASP)
-    >>> workflow = Workflow("relaxation", directory="./calcs")
-    >>> workflow.add_step(RelaxCalculation(atoms, "./calcs/step1"))
-    >>> results = workflow.run_sequential()
+    >>> # File-based execution (VASP) is deferred to 0.4.0. Generate inputs
+    >>> # with the CLI and submit them with your scheduler:
+    >>> #   atomix generate --request relax.yaml --output ./calcs/step1
     """
 
     def __init__(self, name: str, directory: Path | str = ".") -> None:
@@ -173,24 +173,65 @@ class Workflow:
         self._results = [result]
         return self._results
 
-    def run_sequential(self) -> list[dict[str, Any]]:
-        """Execute workflow steps sequentially.
+    def _reject_file_mode_steps(self, method: str, indices: Iterable[int]) -> None:
+        """Fail before any filesystem access if a step needs file mode.
 
-        Runs setup, execution, and parsing for each step in order.
-        Steps must have been added via add_step().
+        Called outside the caller's try block on purpose. `run_sequential`
+        catches Exception and turns it into a `{"converged": False}` result,
+        which would bury this and hand back a failure dictionary instead of the
+        error. The contract requires it to reach the caller.
+
+        File mode also cannot work here today: `run()` already raises
+        `NotImplementedError` for a step with no calculator, so before 0.3 the
+        sequence was to write inputs through a non-renderer path, hit that
+        raise, swallow it, and report failure. Nothing working is lost by
+        stopping first.
+        """
+        blocked = [i for i in indices if self._steps[i].calculator is None]
+        if not blocked:
+            return
+        listed = ", ".join(str(i) for i in blocked)
+        raise NotImplementedError(
+            f"Workflow.{method} cannot run file-mode step(s) {listed} in 0.3. "
+            "Generate their inputs with `atomix generate`, which validates and "
+            "previews them, and submit them with your scheduler; workflow execution "
+            "and restart arrive in 0.4.0. Steps with an ASE calculator attached "
+            "still run here."
+        )
+
+    def run_sequential(self) -> list[dict[str, Any]]:
+        """Execute workflow steps sequentially. **Experimental.**
+
+        Runs execution and parsing for each step in order, passing the final
+        structure of one step to the next. Steps must have been added via
+        add_step().
+
+        Direct-mode steps, those with an ASE calculator attached, run normally.
+        This is the only multi-step chaining path; `run_direct` takes a single
+        structure. File-mode steps are deferred to 0.4.0 and raise before the
+        loop begins, so nothing is read or written first.
+
+        Until 0.3 this method also called `step.setup()`, which wrote POSCAR,
+        INCAR, and KPOINTS through a path that is not the renderer. It no
+        longer does, so a direct-mode run no longer leaves stray VASP inputs in
+        the working directory.
 
         Returns
         -------
         list[dict[str, Any]]
             Results from each step.
+
+        Raises
+        ------
+        NotImplementedError
+            If any step is file mode. Raised before any step runs, so a
+            partially executed workflow is not left behind.
         """
+        self._reject_file_mode_steps("run_sequential", range(len(self._steps)))
         self._results = []
 
         for i, step in enumerate(self._steps):
             try:
-                # Setup input files
-                step.setup()
-
                 # Run the calculation
                 step.run()
 
@@ -215,7 +256,10 @@ class Workflow:
         return self._results
 
     def run_step(self, step_index: int) -> dict[str, Any]:
-        """Execute a single workflow step.
+        """Execute a single workflow step. **Experimental.**
+
+        Direct-mode steps run normally. A file-mode step is deferred to 0.4.0
+        and raises before anything is read or written.
 
         Parameters
         ----------
@@ -226,12 +270,17 @@ class Workflow:
         -------
         dict[str, Any]
             Results from the step.
+
+        Raises
+        ------
+        NotImplementedError
+            If the step is file mode.
         """
         if step_index >= len(self._steps):
             raise IndexError(f"Step {step_index} does not exist")
 
+        self._reject_file_mode_steps("run_step", [step_index])
         step = self._steps[step_index]
-        step.setup()
         step.run()
         result = step.parse_results()
 

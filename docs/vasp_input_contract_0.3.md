@@ -290,35 +290,76 @@ through `run_direct`, as do `add_step`, `results`, `steps`, and `clear`. The
 assumptions, and this boundary already holds structurally.
 
 **Deferred to 0.4, and must fail loudly.** `Workflow.run_sequential` and
-`Workflow.run_step` are the only file-mode callers of `setup()`. In 0.3 they
-must:
+`Workflow.run_step` are the only file-mode callers of `setup()`. For a
+**file-mode** step, one with no ASE calculator attached, they must:
 
-1. raise `NotImplementedError` immediately, **before any filesystem access**;
+1. raise `NotImplementedError` **before any filesystem access**, and before any
+   earlier step in the workflow has run;
 2. carry a message naming both replacements: `atomix generate` for input
    generation now, and `0.4.0` for execution and restart;
 3. not be caught by their own generic exception handler; the error must
    propagate to the caller rather than becoming a result dictionary;
 4. state in their docstrings that they are experimental and deferred.
 
-This is a strict improvement on measured current behavior, not a regression.
-Today `run_sequential` calls `step.setup()`, which writes `POSCAR`, `INCAR`, and
-`KPOINTS`; then calls `step.run()`, which already raises
+For file mode this is a strict improvement on measured current behavior.
+Before 0.3, `run_sequential` called `step.setup()`, which wrote `POSCAR`,
+`INCAR`, and `KPOINTS`; then called `step.run()`, which already raises
 `NotImplementedError` for file-mode calculations (asserted in
-`tests/test_workflow.py`); then catches that exception, appends
-`{"converged": False, ...}`, and breaks. A caller receives a failure dictionary
+`tests/test_workflow.py`); then caught that exception, appended
+`{"converged": False, ...}`, and broke. A caller received a failure dictionary
 having already had input files written by a path that is not the renderer.
 Failing before the write removes both the stray write and the silent failure.
 
-**Replacing `setup()`.** `StaticCalculation` and `RelaxCalculation` gain
-`to_request()`, returning a validated request. They no longer render or write;
-the renderer remains the only writer. `AIMDCalculation.to_request()` must return
-`unsupported_choice` until the AIMD mapping is approved. `NEBCalculation` and
-`FrequencyCalculation` are outside 0.3 scope: their `setup()` methods are left
-untouched and stay unexposed, and they must not be routed through the renderer.
+**Correction, 2026-08-21: the paragraph above analyzed only file mode.**
+Measured before implementation, `run_sequential` in **direct** mode worked and
+returned converged results, while `setup()` wrote stray `POSCAR`, `INCAR`, and
+`KPOINTS` into the working directory first. It is also the only multi-step
+chaining path, because `run_direct` takes a single structure and ignores
+`_steps`. Raising unconditionally would therefore have removed working
+capability, not only broken capability. So the requirement is scoped to
+file-mode steps: `run_sequential` and `run_step` drop the `setup()` call
+entirely, keep running direct-mode steps, and raise only when a step has no
+calculator. A direct-mode run now leaves no stray VASP inputs.
+
+**Replacing `setup()`. `to_request()` moves to 0.4.0.** `StaticCalculation` and
+`RelaxCalculation` were to gain `to_request()` in 0.3. That is deferred, for a
+reason measured in the code rather than as an unexplained deviation.
+`BaseCalculation.__init__` stores `**kwargs` verbatim as `self.parameters`, and
+those kwargs are raw VASP tags: the pre-0.3 test constructed
+`StaticCalculation(cu_atoms, directory=tmp_path, ENCUT=400)`. This contract
+forbids raw tags outright and requires typed `dispersion`, `spin`, `occupation`,
+`sigma_ev`, `kpoints.mesh`, `centering`, `potcar.family`, and `potcar.labels`,
+none of which have defaults. So `to_request()` could only either infer those
+fields from raw tags, which is Atomix choosing physics and is exactly what this
+contract forbids, or require a second schema-shaped constructor, which means
+designing the 0.4 calculation API before the execution, status, and restart
+requirements that should constrain it exist. It would also have no caller and no
+CLI exposure. It returns in 0.4.0 alongside that constructor.
+
+What 0.3 requires of `setup()` is met without it: `setup()` is retired as a
+writing path by raising `NotImplementedError` and naming `atomix generate`, so
+the renderer is the only writer. This applies to `StaticCalculation`,
+`RelaxCalculation`, `AIMDCalculation` (inherited by `NVTCalculation` and
+`NVECalculation`), and `NPTCalculation`. AIMD is included because its ensemble,
+thermostat, VASP version range, and `MDALGO`/`SMASS` mapping are unapproved, and
+this contract already states that the scaffolding defaults it wrote are not a
+substitute for the reviewed mapping. `NEBCalculation` and `FrequencyCalculation`
+are outside 0.3 scope: their `setup()` methods are left untouched and stay
+unexposed, and they must not be routed through the renderer.
+
+The four retired methods are annotated `-> NoReturn`, which is compatible with
+the base annotation and clears four of the five `override` errors in
+`docs/sessions/mypy_baseline.md:122`. Annotating `BaseCalculation.setup()` as
+`-> dict[str, Path]` instead was measured and rejected: it clears the same
+errors but introduces a new one on `NEBCalculation.setup()`, which returns
+`None` and is meant to stay untouched.
 
 **Test impact.** `test_static_setup_creates_files` is replaced by a test that
-`to_request()` produces a valid normalized request, plus a test that
-`run_sequential` raises `NotImplementedError` without creating files.
+`setup()` raises and creates no files, parameterized across all five retired
+classes. Added alongside it: `run_sequential` and `run_step` raise for a
+file-mode step without writing; one file-mode step blocks a mixed workflow
+before any direct step runs; and direct-mode chaining still works and now leaves
+no stray VASP inputs.
 
 ## Determinism and manifest
 

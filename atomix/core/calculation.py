@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import numpy as np
 from ase import Atoms
@@ -110,6 +110,24 @@ class BaseCalculation(ABC):
         return result
 
 
+def _setup_retired(what: str, *, detail: str = "") -> NoReturn:
+    """Raise for a `setup()` that no longer writes input files.
+
+    0.3 has exactly one writer: the renderer behind `atomix generate`. These
+    methods wrote VASP inputs through `VASPCalculator`, a second path with no
+    request schema, no validation, no preview, and no manifest. Keeping the
+    class hierarchy is deliberate, because 0.4 needs calculation objects for
+    execution, status, and restart state; what is retired is this method's
+    authority to render and write.
+    """
+    suffix = f" {detail}" if detail else ""
+    raise NotImplementedError(
+        f"{what}.setup() no longer writes input files.{suffix} Generate inputs with "
+        "`atomix generate`, which validates and previews them first; execution and "
+        "restart arrive in 0.4.0."
+    )
+
+
 class StaticCalculation(BaseCalculation):
     """Single-point energy calculation.
 
@@ -122,26 +140,24 @@ class StaticCalculation(BaseCalculation):
     >>> calc.run()
     >>> print(calc.results["energy"])
 
-    >>> # File mode for VASP
-    >>> calc = StaticCalculation(atoms, directory="./static", ENCUT=400)
-    >>> calc.setup()  # Writes VASP input files
-    >>> # Submit job externally, then:
+    >>> # File mode for VASP: generate inputs with the CLI, which validates
+    >>> # and previews them, then submit externally and parse the outputs.
+    >>> #   atomix generate --request static.yaml --output ./static
+    >>> calc = StaticCalculation(atoms, directory="./static")
     >>> results = calc.parse_results()
     """
 
     calc_type = "static"
 
-    def setup(self) -> dict[str, Path]:
-        """Set up VASP input files for static calculation.
+    def setup(self) -> NoReturn:
+        """Retired in 0.3. Use `atomix generate` to write inputs.
 
-        Returns
-        -------
-        dict[str, Path]
-            Paths to generated input files.
+        Raises
+        ------
+        NotImplementedError
+            Always. Nothing is read or written first.
         """
-        kpoints = self.parameters.pop("kpoints", None)
-        calculator = VASPCalculator(self.directory, **self.parameters)
-        return calculator.write_inputs(self.atoms, self.calc_type, kpoints=kpoints)
+        _setup_retired("StaticCalculation")
 
     def run(self) -> None:
         """Execute the calculation.
@@ -213,17 +229,15 @@ class RelaxCalculation(BaseCalculation):
         self.max_steps = steps
         self.optimizer = optimizer
 
-    def setup(self) -> dict[str, Path]:
-        """Set up VASP input files for relaxation calculation.
+    def setup(self) -> NoReturn:
+        """Retired in 0.3. Use `atomix generate` to write inputs.
 
-        Returns
-        -------
-        dict[str, Path]
-            Paths to generated input files.
+        Raises
+        ------
+        NotImplementedError
+            Always. Nothing is read or written first.
         """
-        kpoints = self.parameters.pop("kpoints", None)
-        calculator = VASPCalculator(self.directory, **self.parameters)
-        return calculator.write_inputs(self.atoms, self.calc_type, kpoints=kpoints)
+        _setup_retired("RelaxCalculation")
 
     def run(self) -> None:
         """Execute the relaxation.
@@ -347,23 +361,22 @@ class AIMDCalculation(BaseCalculation):
         self.timestep = timestep
         self.md_steps = steps
 
-    def setup(self) -> dict[str, Path]:
-        """Set up VASP input files for AIMD calculation."""
-        params = self.parameters.copy()
-        params.update(
-            {
-                "IBRION": 0,
-                "NSW": self.md_steps,
-                "POTIM": self.timestep,
-                "SMASS": 0,  # Nose-Hoover thermostat
-                "TEBEG": self.temperature,
-                "TEEND": self.temperature,
-            }
-        )
+    def setup(self) -> NoReturn:
+        """Retired in 0.3, and doubly blocked. Inherited by NVT and NVE.
 
-        kpoints = params.pop("kpoints", None)
-        calculator = VASPCalculator(self.directory, **params)
-        return calculator.write_inputs(self.atoms, "aimd_nvt", kpoints=kpoints)
+        Raises
+        ------
+        NotImplementedError
+            Always. Nothing is read or written first.
+        """
+        _setup_retired(
+            type(self).__name__,
+            detail=(
+                "The AIMD ensemble, thermostat, supported VASP version range, and "
+                "MDALGO/SMASS mapping are also still unapproved, so the defaults this "
+                "method used are not a substitute for the reviewed mapping."
+            ),
+        )
 
     def run(self) -> None:
         """Execute MD simulation."""
@@ -453,25 +466,18 @@ class NPTCalculation(AIMDCalculation):
         super().__init__(atoms, directory, calculator, temperature, timestep, steps, **kwargs)
         self.pressure = pressure
 
-    def setup(self) -> dict[str, Path]:
-        """Set up VASP input files for NPT AIMD."""
-        params = self.parameters.copy()
-        params.update(
-            {
-                "IBRION": 0,
-                "NSW": self.md_steps,
-                "POTIM": self.timestep,
-                "MDALGO": 3,  # Langevin thermostat with Parrinello-Rahman
-                "TEBEG": self.temperature,
-                "TEEND": self.temperature,
-                "PSTRESS": self.pressure * 10,  # kbar
-                "LANGEVIN_GAMMA_L": 10,
-            }
-        )
+    def setup(self) -> NoReturn:
+        """Retired in 0.3, and NPT is unsupported besides.
 
-        kpoints = params.pop("kpoints", None)
-        calculator = VASPCalculator(self.directory, **params)
-        return calculator.write_inputs(self.atoms, "aimd_nvt", kpoints=kpoints)
+        Raises
+        ------
+        NotImplementedError
+            Always. Nothing is read or written first.
+        """
+        _setup_retired(
+            "NPTCalculation",
+            detail="NPT is outside the 0.3 contract entirely.",
+        )
 
 
 class NVECalculation(AIMDCalculation):
