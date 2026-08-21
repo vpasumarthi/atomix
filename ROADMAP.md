@@ -213,7 +213,16 @@ Goal: generate conservative, inspectable VASP inputs using established libraries
 Candidate tasks:
 - Define supported calculation types and default parameters for `0.3.0` (`P0`, `size:S`, `type:decision`, `area:vasp`, `compute:none`).
 - Add tests for static, relax, and AIMD input generation (`P1`, `size:M`, `type:test`, `area:vasp`, `compute:light`).
-- Document POTCAR handling and what atomix does not automate (`P1`, `size:S`, `type:docs`, `area:vasp`, `compute:none`).
+- Document POTCAR handling and what atomix does not automate (`done`).
+- Migrate `FrequencyCalculation.setup()` off `VASPCalculator.write_inputs()` when
+  frequencies enter supported scope (`P2`, `size:M`, `type:maintenance`, `area:vasp`, `compute:none`).
+  As of 2026-08-21 it is the last remaining caller of `write_inputs()` in the
+  package, and so the last legacy path that writes `POSCAR`, `INCAR`, and
+  `KPOINTS` outside the renderer. The `0.3` contract explicitly leaves it
+  untouched and unexposed, and nothing calls it, so it is a scoping debt rather
+  than a live second writer. Frequencies have no release section yet; whichever
+  release adopts them must route them through the request schema and the
+  renderer, not through `write_inputs()`.
 
 ### Epic: Workflow And Job Management
 
