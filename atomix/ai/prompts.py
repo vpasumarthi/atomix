@@ -1,4 +1,9 @@
-"""System prompts for natural language generation."""
+"""System prompts for natural language generation. **Unused in 0.3.**
+
+Read only by ``atomix.ai.generator``, which nothing outside this package
+imports. These prompts describe the pre-0.3 behavior and must be rewritten
+against the versioned request schema before 0.8.0 uses them.
+"""
 
 SYSTEM_PROMPT = """You are an expert computational materials scientist specializing in DFT calculations with VASP, CP2K, and machine learning interatomic potentials.
 

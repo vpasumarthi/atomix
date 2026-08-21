@@ -95,7 +95,7 @@ component that writes input files. Contract:
 - [ ] `Workflow.run_sequential` and `run_step` raise `NotImplementedError`
       before any filesystem access, pointing at `atomix generate` and `0.4.0`.
       The direct ASE/MLIP path (`run_direct` and its callers) is unaffected.
-- [ ] Keep the LLM path unexposed; natural language returns at `0.8.0` only as a
+- [x] Keep the LLM path unexposed; natural language returns at `0.8.0` only as a
       producer of validated requests.
 - [ ] Document conservative defaults, POTCAR boundaries, and unsupported requests.
 - [ ] Cover each supported calculation type with deterministic tests and one end-to-end example.

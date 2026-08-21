@@ -1,4 +1,8 @@
-"""AI/NL generation module for atomix.
+"""AI/NL generation module for atomix. **Unexposed in 0.3.**
+
+No CLI command and no Python entry point reaches this package. Natural language
+returns at 0.8.0 only as a producer of a validated request; see
+``atomix.ai.generator`` for what that changes.
 
 The generator imports ase at module scope, so it is imported lazily here to
 keep ``import atomix.ai`` working on a minimal (click-only) install.

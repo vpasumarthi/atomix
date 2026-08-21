@@ -609,3 +609,22 @@ class TestNoModelInvolved:
         )
 
         assert result.exit_code == 0, result.output
+
+    def test_no_product_module_reaches_the_ai_package(self) -> None:
+        """A docstring cannot keep the path unwired; this can.
+
+        0.3 exposes no natural-language path, so nothing shipping as product
+        code may reach `atomix.ai`. Re-exposing it has to be a deliberate edit
+        to this test rather than an import nobody noticed.
+        """
+        import atomix
+
+        package = Path(atomix.__file__).parent
+        ai = package / "ai"
+        offenders = [
+            str(path.relative_to(package))
+            for path in sorted(package.rglob("*.py"))
+            if not path.is_relative_to(ai) and "atomix.ai" in path.read_text(encoding="utf-8")
+        ]
+
+        assert offenders == []

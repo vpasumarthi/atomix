@@ -1,4 +1,23 @@
-"""Natural language to simulation setup generator."""
+"""Natural language to simulation setup generator. **Unexposed in 0.3.**
+
+Nothing outside this package imports this module. It is wired to no CLI command
+and no Python entry point, and `atomix generate` never constructs an
+`NLGenerator`. The code is kept in-tree rather than deleted because the prompt
+scaffolding and provider handling are worth carrying forward.
+
+The class below still parses a model response straight into INCAR-shaped
+parameters, which is the behavior 0.3 deliberately removed from the product: it
+supplies defaults for omitted sections and performs no scientific or cross-field
+validation before those values reach a writer. Do not re-expose it as it stands.
+
+Natural language returns at 0.8.0 in a different role. It becomes a *producer of
+a validated request*: a prompt maps to the versioned `atomix.vasp-input` schema,
+that request is validated and previewed like any other, and a human inspects it
+before anything is written. The renderer stays the only component that writes
+input files, so the language layer never gains write authority.
+
+See `docs/vasp_input_contract_0.3.md` and the 0.8.0 section of `ROADMAP.md`.
+"""
 
 import json
 import re
