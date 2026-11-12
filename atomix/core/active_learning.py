@@ -6,7 +6,7 @@ uncertainty, and exporting data in formats suitable for MLIP training.
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 from ase import Atoms
@@ -465,7 +465,7 @@ class ActiveLearningSelector:
             feature = [counts[e] / n_atoms for e in elements]
             features.append(feature)
 
-        return np.array(features)
+        return cast(np.ndarray, np.array(features))
 
     def _energy_features(self, structures: list[Atoms]) -> np.ndarray:
         """Generate energy-based features (per-atom energy)."""
@@ -479,7 +479,7 @@ class ActiveLearningSelector:
             e_per_atom = unc["energy_mean"] / len(atoms)
             features.append([e_per_atom])
 
-        return np.array(features)
+        return cast(np.ndarray, np.array(features))
 
     def _soap_features(self, structures: list[Atoms]) -> np.ndarray:
         """Generate SOAP descriptor features."""
@@ -503,7 +503,7 @@ class ActiveLearningSelector:
         )
 
         features = soap.create(structures)
-        return features
+        return cast(np.ndarray, features)
 
     def _farthest_point_sampling(
         self,

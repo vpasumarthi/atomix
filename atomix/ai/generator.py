@@ -22,7 +22,7 @@ See `docs/vasp_input_contract_0.3.md` and the 0.8.0 section of `ROADMAP.md`.
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ase import Atoms
 
@@ -115,7 +115,7 @@ class NLGenerator:
                 system=system_content,
                 messages=user_messages,
             )
-            return response.content[0].text
+            return cast(str, response.content[0].text)
 
         elif self.provider == "openai":
             response = self._client.chat.completions.create(
@@ -123,7 +123,7 @@ class NLGenerator:
                 messages=messages,
                 max_tokens=2048,
             )
-            return response.choices[0].message.content
+            return cast(str, response.choices[0].message.content)
 
         raise ValueError(f"Unknown provider: {self.provider}")
 
@@ -159,7 +159,7 @@ class NLGenerator:
         result.setdefault("warnings", [])
         result.setdefault("calc_type", "static")
 
-        return result
+        return cast(dict[str, Any], result)
 
     def _build_messages(
         self,

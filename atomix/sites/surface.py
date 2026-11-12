@@ -1,5 +1,7 @@
 """Surface site identification for catalysis workflows."""
 
+from typing import cast
+
 import numpy as np
 from ase import Atoms
 from scipy.spatial import Delaunay
@@ -69,12 +71,12 @@ def find_surface_sites(
 
     if len(surface_indices) < 3:
         # Not enough surface atoms for triangulation
-        sites = []
+        top_sites: list[SurfaceSite] = []
         for idx in surface_indices:
             pos = positions[idx].copy()
             pos[2] = z_max + height
-            sites.append(SurfaceSite(pos, "top", [int(idx)]))
-        return sites
+            top_sites.append(SurfaceSite(pos, "top", [int(idx)]))
+        return top_sites
 
     # Use 2D Delaunay triangulation on surface atoms (x, y only)
     points_2d = surface_positions[:, :2]
@@ -106,12 +108,12 @@ def find_surface_sites(
         """Wrap position to unit cell."""
         frac = np.linalg.solve(cell.T, pos)
         frac[:2] = frac[:2] % 1.0
-        return cell.T @ frac
+        return cast(np.ndarray, cell.T @ frac)
 
     def is_in_cell(pos: np.ndarray) -> bool:
         """Check if position is inside the unit cell."""
         frac = np.linalg.solve(cell.T, pos)
-        return (0 <= frac[0] < 1) and (0 <= frac[1] < 1)
+        return cast(bool, (0 <= frac[0] < 1) and (0 <= frac[1] < 1))
 
     # Top sites - directly above each surface atom
     for local_idx, global_idx in enumerate(surface_indices):

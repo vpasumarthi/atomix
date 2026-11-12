@@ -1,6 +1,7 @@
 """Trajectory analysis utilities for atomix."""
 
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 from ase import Atoms
@@ -98,8 +99,8 @@ class TrajectoryAnalyzer:
         # g(r) = n(r) / (rho * 4 * pi * r^2 * dr)
         atoms = self.trajectory[0]
         symbols = np.array(atoms.get_chemical_symbols())
-        n1 = np.sum(symbols == elem1)
-        n2 = np.sum(symbols == elem2)
+        n1: float = float(np.sum(symbols == elem1))
+        n2: float = float(np.sum(symbols == elem2))
         volume = atoms.get_volume()
 
         if same_element:
@@ -144,7 +145,7 @@ class TrajectoryAnalyzer:
         """
         n_frames = len(self.trajectory)
         if n_frames < 2:
-            return np.array([0.0])
+            return cast(np.ndarray, np.array([0.0]))
 
         # Get atom indices
         atoms = self.trajectory[0]
@@ -152,7 +153,7 @@ class TrajectoryAnalyzer:
             symbols = np.array(atoms.get_chemical_symbols())
             indices = np.where(symbols == element)[0]
             if len(indices) == 0:
-                return np.zeros(n_frames)
+                return cast(np.ndarray, np.zeros(n_frames))
         else:
             indices = np.arange(len(atoms))
 
@@ -174,7 +175,7 @@ class TrajectoryAnalyzer:
                 sq_disp = np.sum(displacements**2, axis=2)  # Sum over xyz
                 msd[lag] = np.mean(sq_disp)  # Average over atoms and time origins
 
-        return msd
+        return cast(np.ndarray, msd)
 
     def _unwrap_positions(self, positions: np.ndarray) -> np.ndarray:
         """Unwrap positions across periodic boundaries.
@@ -208,7 +209,7 @@ class TrajectoryAnalyzer:
                     corrections = np.round(jumps)
                     unwrapped[i:, :, dim] -= corrections * cell_lengths[dim]
 
-        return unwrapped
+        return cast(np.ndarray, unwrapped)
 
     def diffusion_coefficient(
         self,
@@ -273,8 +274,8 @@ class TrajectoryAnalyzer:
 
         # Calculate R² for fit quality
         msd_pred = slope * t_fit + intercept
-        ss_res = np.sum((msd_fit - msd_pred) ** 2)
-        ss_tot = np.sum((msd_fit - np.mean(msd_fit)) ** 2)
+        ss_res: float = float(np.sum((msd_fit - msd_pred) ** 2))
+        ss_tot: float = float(np.sum((msd_fit - np.mean(msd_fit)) ** 2))
         r_squared = 1 - (ss_res / ss_tot) if ss_tot > 0 else 0.0
 
         # Estimate error from residuals

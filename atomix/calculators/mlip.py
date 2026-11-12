@@ -6,7 +6,7 @@ enabling seamless switching between DFT and MLIP for workflows.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from ase import Atoms
 from ase.calculators.calculator import Calculator
@@ -210,7 +210,7 @@ class MACECalculator(MLIPCalculator):
                     dispersion=self.dispersion,
                 )
 
-        return calc
+        return cast(Calculator, calc)
 
     def get_calculator(self) -> Calculator:
         """Return MACE ASE calculator.

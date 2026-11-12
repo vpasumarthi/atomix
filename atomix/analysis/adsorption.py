@@ -91,7 +91,7 @@ class AdsorptionAnalyzer:
 
         # Sort by number of adsorbates
         sorted_pairs = sorted(zip(n_adsorbates, energies, strict=True))
-        n_sorted = [p[0] for p in sorted_pairs]
+        n_sorted = [float(p[0]) for p in sorted_pairs]
         e_sorted = [p[1] for p in sorted_pairs]
 
         average_e_ads: list[float] = []
@@ -99,7 +99,7 @@ class AdsorptionAnalyzer:
         total_e_ads: list[float] = []
 
         prev_energy = self.slab_energy
-        prev_n = 0
+        prev_n: float = 0.0
 
         for n, energy in zip(n_sorted, e_sorted, strict=True):
             if n == 0:

@@ -4,7 +4,7 @@ Uses pymatgen for robust VASP I/O handling.
 """
 
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast
 
 import numpy as np
 from ase import Atoms
@@ -292,7 +292,7 @@ class VASPCalculator:
         if vasprun_path.exists():
             try:
                 vr = Vasprun(str(vasprun_path), parse_dos=False, parse_eigen=False)
-                return vr.converged
+                return cast(bool, vr.converged)
             except Exception:
                 pass
 
@@ -359,7 +359,7 @@ class VASPCalculator:
             - warnings: list of warning messages
             - can_restart: bool, whether restart is possible
         """
-        result = {
+        result: dict[str, Any] = {
             "valid": False,
             "status": "not_started",
             "errors": [],
