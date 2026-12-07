@@ -1,4 +1,6 @@
-# <a href="docs/assets/atomix-logo-note.md"><img src="docs/assets/atomix-logo-on-white.png" alt="atomix" width="420"></a>
+<h1 align="center">
+  <a href="docs/assets/atomix-logo-note.md"><img src="docs/assets/atomix-logo-on-white.png" alt="atomix" width="420"></a>
+</h1>
 
 [![CI](https://github.com/vpasumarthi/atomix/actions/workflows/ci.yml/badge.svg)](https://github.com/vpasumarthi/atomix/actions/workflows/ci.yml)
 
